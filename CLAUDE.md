@@ -151,7 +151,7 @@ the `errors` dictionary and falls back to the server's English `error` text for 
 
 **Shared contracts (`src/types/*`):** one file per domain, each a Zod schema plus its inferred type.
 Wire format is mixed, per file: snake_case (`branch_id`, `assigned_to`, ...) in `task`, `task-instance`,
-`media`, `shift`, `attendance`, `import-batch`, `dashboard` and `schedule-vs-actual`; camelCase in `user`,
+`media`, `shift`, `attendance`, `dashboard` and `schedule-vs-actual`; camelCase in `user`,
 `branch`, `role`, `user-branch`, `register`, `shift-period`, `coverage-*` and `shelf-guide`. Follow the
 file you're in; a new domain uses camelCase. A known, deliberate-if-unfortunate inconsistency, not
 something to "fix" incidentally.
