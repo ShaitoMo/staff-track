@@ -14,45 +14,6 @@ import { requireAuthenticated, forbiddenResponse, parseNumericId } from '@/lib/r
 import { logger } from '@/lib/logger'
 import { appErrorResponse, internalErrorResponse, invalidIdResponse, invalidJsonResponse, validationErrorResponse } from '@/lib/error-response'
 
-export async function GET(
-    req: NextRequest,
-    ctx: RouteContext<'/api/shifts/[shiftId]'>
-) {
-    const { shiftId: shiftIdParam } = await ctx.params;
-
-    const shiftId = parseNumericId(shiftIdParam);
-
-    if (shiftId === null) {
-        return invalidIdResponse('shiftId');
-    }
-
-    const user = requireAuthenticated(req);
-
-    if (user instanceof NextResponse) {
-        return user;
-    }
-
-    try {
-        const shift = await ShiftService.getShiftById(shiftId);
-
-        if (!shift) {
-            return appErrorResponse(new ShiftNotFoundError(), 404);
-        }
-
-        requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
-        requireBranchAccess(user, shift.branch_id)
-
-        return NextResponse.json(shift, { status: 200 });
-    } catch (error) {
-        const forbidden = forbiddenResponse(error);
-        if (forbidden) {
-            return forbidden;
-        }
-        logger.error({ err: error }, 'Failed to fetch shift');
-        return internalErrorResponse('Failed to fetch shift');
-    }
-}
-
 /**
  * PATCH /api/shifts/:shiftId — moves a shift.
  *

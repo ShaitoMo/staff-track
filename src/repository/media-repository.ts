@@ -3,16 +3,6 @@ import { db } from "@/lib/db";
 import { MediaRecordView } from "@/types/media";
 
 export class MediaRepository {
-    /** Every photo on one occurrence, newest first — same ordering as the instance's own `media[]`. */
-    static async getMediaForInstance(instanceId: number): Promise<MediaRecordView[]> {
-        const media = await db.media.findMany({
-            where: { taskInstanceId: instanceId },
-            orderBy: { serverTimestamp: 'desc' },
-        });
-
-        return media.map(MediaRepository.toView);
-    }
-
     static async getMediaById(mediaId: number): Promise<MediaRecordView | null> {
         const media = await db.media.findUnique({
             where: { mediaId },
