@@ -140,6 +140,28 @@ export class GuideFolderRepository {
         return { folders, images }
     }
 
+    /**
+     * Those of `folderIds` that are off themselves or sit below a folder that is: walks up each
+     * folder's ancestors rather than trusting the cascade, so a parent switched off by hand still
+     * counts.
+     */
+    static async folderIdsOffPath(folderIds: number[]): Promise<Set<number>> {
+        if (folderIds.length === 0) {
+            return new Set()
+        }
+
+        const rows = await db.$queryRaw<{ folder_id: number }[]>`
+            WITH RECURSIVE path AS (
+                SELECT folder_id AS start_id, parent_folder_id, is_active
+                FROM guide_folders WHERE folder_id IN (${Prisma.join(folderIds)})
+                UNION ALL
+                SELECT path.start_id, parent.parent_folder_id, parent.is_active
+                FROM guide_folders parent JOIN path ON parent.folder_id = path.parent_folder_id
+            )
+            SELECT DISTINCT start_id AS folder_id FROM path WHERE NOT is_active`
+        return new Set(rows.map(row => row.folder_id))
+    }
+
     /** The folder itself and every folder below it, at any depth. */
     private static async subtreeIds(client: Prisma.TransactionClient, folderId: number): Promise<number[]> {
         const rows = await client.$queryRaw<{ folder_id: number }[]>`

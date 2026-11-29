@@ -1,3 +1,4 @@
+import { InactiveMarker } from "@/components/tasks/inactive-marker";
 import { InstanceDetailDialog } from "@/components/tasks/instance-detail-dialog";
 import { PhotoLink } from "@/components/tasks/photo-link";
 import { ReviewActions } from "@/components/tasks/review-actions";
@@ -26,6 +27,7 @@ export async function InstanceCards({ rows }: { rows: InstanceRow[] }) {
                         <div className="text-sm">
                             <span className="text-muted-foreground">{t.tasks.assignedToLead}</span>
                             <span className="capitalize"><bdi>{row.assignee}</bdi></span>
+                            {row.assigneeInactive ? <InactiveMarker label={t.tasks.inactiveMarker} /> : null}
                         </div>
                         {row.completedByName !== null ? (
                             <div className="flex items-center justify-between gap-2 text-sm">

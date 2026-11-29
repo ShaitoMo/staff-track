@@ -1,3 +1,4 @@
+import { InactiveMarker } from "@/components/tasks/inactive-marker";
 import { InstanceDetailDialog } from "@/components/tasks/instance-detail-dialog";
 import { PhotoLink } from "@/components/tasks/photo-link";
 import { ReviewActions } from "@/components/tasks/review-actions";
@@ -32,7 +33,10 @@ export async function InstanceTable({ rows }: { rows: InstanceRow[] }) {
                                 <InstanceDetailDialog row={row} />
                             </TableCell>
                             <TableCell className="text-muted-foreground"><bdi>{row.branchName}</bdi></TableCell>
-                            <TableCell className="capitalize"><bdi>{row.assignee}</bdi></TableCell>
+                            <TableCell>
+                                <span className="capitalize"><bdi>{row.assignee}</bdi></span>
+                                {row.assigneeInactive ? <InactiveMarker label={t.tasks.inactiveMarker} /> : null}
+                            </TableCell>
                             <TableCell className="font-mono">{row.dueDate}</TableCell>
                             <TableCell>
                                 <StatusBadge status={row.status} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { InactiveMarker } from "@/components/tasks/inactive-marker";
 import type { ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { PhotoImage } from "@/components/layout/photo-image";
@@ -63,7 +64,12 @@ export function InstanceDetailDialog({
                     {row.description !== null ? <DetailField label={t.tasks.description}><bdi>{row.description}</bdi></DetailField> : null}
                     <div className="grid grid-cols-2 gap-3">
                         <DetailField label={t.tasks.branch}><bdi>{row.branchName}</bdi></DetailField>
-                        <DetailField label={t.tasks.assignedTo}><span className="capitalize"><bdi>{row.assignee}</bdi></span></DetailField>
+                        <DetailField label={t.tasks.assignedTo}>
+                            <span>
+                                <span className="capitalize"><bdi>{row.assignee}</bdi></span>
+                                {row.assigneeInactive ? <InactiveMarker label={t.tasks.inactiveMarker} /> : null}
+                            </span>
+                        </DetailField>
                         <DetailField label={t.tasks.schedule}>{row.schedule}</DetailField>
                         <DetailField label={t.tasks.due}>
                             {formatDay(row.dueDate, locale)}
@@ -82,7 +88,10 @@ export function InstanceDetailDialog({
                         <div className={cn("grid gap-3", sideBySide && "sm:grid-cols-2")}>
                             {row.referenceName !== null ? (
                                 <div className="flex flex-col gap-1">
-                                    <span className="text-xs text-muted-foreground">{t.tasks.howItShouldLook} · <bdi>{row.referenceName}</bdi></span>
+                                    <span className="text-xs text-muted-foreground">
+                                        {t.tasks.howItShouldLook} · <bdi>{row.referenceName}</bdi>
+                                        {row.referenceInactive ? <InactiveMarker label={t.tasks.inactiveMarker} /> : null}
+                                    </span>
                                     <TaskReferencePhotos instanceId={row.instanceId} className={sideBySide ? "sm:grid-cols-2" : undefined} />
                                 </div>
                             ) : null}

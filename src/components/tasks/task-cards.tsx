@@ -1,5 +1,6 @@
+import { InactiveMarker } from "@/components/tasks/inactive-marker";
 import { TaskRowActions } from "@/components/tasks/task-row-actions";
-import type { TaskRow } from "@/components/tasks/task-table";
+import type { TaskRow } from "@/lib/task-rows";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { getDictionary } from "@/i18n/server";
@@ -21,9 +22,17 @@ export async function TaskCards({ rows }: { rows: TaskRow[] }) {
                             </Badge>
                         </div>
                         <div className="text-sm text-muted-foreground"><bdi>{row.branchName}</bdi></div>
+                        {row.referenceName !== null ? (
+                            <div className="text-sm">
+                                <span className="text-muted-foreground">{t.tasks.howItShouldLook} · </span>
+                                <bdi>{row.referenceName}</bdi>
+                                {row.referenceInactive ? <InactiveMarker label={t.tasks.inactiveMarker} /> : null}
+                            </div>
+                        ) : null}
                         <div className="text-sm">
                             <span className="text-muted-foreground">{t.tasks.assignedToLead}</span>
                             <span className="capitalize"><bdi>{row.assignee}</bdi></span>
+                            {row.assigneeInactive ? <InactiveMarker label={t.tasks.inactiveMarker} /> : null}
                         </div>
                         <div className="text-sm">
                             <span className="text-muted-foreground">{t.tasks.repeatsLead}</span>

@@ -184,3 +184,29 @@ export type CreateTaskBody = z.input<typeof CreateTaskSchema>;
 
 /** A Task as it arrives over JSON — TaskSchema types created_at as a Date for the service layer, but the wire carries an ISO string. */
 export type TaskWire = Omit<Task, 'created_at'> & { created_at: string };
+
+/** Named person a task targets; `active` is false once they're deactivated, so a Manager knows to reassign. */
+export interface TaskAssigneeView {
+    user_id: number;
+    name: string;
+    active: boolean;
+}
+
+/**
+ * The shelf-guide level a task points at. `active` is false when staff can't open it: its
+ * section, the folder itself, or any folder above it is turned off.
+ */
+export interface TaskReferenceView {
+    branch_section_id: number;
+    folder_id: number | null;
+    name: string; // 'Dairy fridge', or 'Dairy fridge › Top shelf' for a folder
+    active: boolean;
+}
+
+/** GET /api/tasks and /api/tasks/:taskId: the task plus who and what it points at, each with its active state. */
+export type TaskView = Task & {
+    assignee: TaskAssigneeView | null;
+    reference: TaskReferenceView | null;
+};
+
+export type TaskViewWire = Omit<TaskView, 'created_at'> & { created_at: string };

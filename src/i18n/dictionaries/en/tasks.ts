@@ -22,6 +22,8 @@ export const tasks = {
     active: words.active,
     inactive: words.inactive,
     unassigned: "Unassigned",
+    // next to a deactivated assignee or a turned-off shelf-guide reference, so the Manager reassigns or re-points it
+    inactiveMarker: "(inactive)",
     recurrence: {
         oneOff: "One-off",
         daily: "Daily",

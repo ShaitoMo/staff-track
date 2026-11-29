@@ -1,12 +1,14 @@
 import { buildInstanceRows, daysAgoDateString, parseDateParam, todayDateString } from '@/lib/instance-rows';
 import type { TaskInstanceListView } from '@/types/task-instance';
+import type { TaskAssigneeView, TaskReferenceView } from '@/types/task';
 
 function instance(overrides: {
     id: number;
     title?: string;
     description?: string | null;
     branch?: string;
-    assignee?: { user_id: number; name: string } | null;
+    assignee?: TaskAssigneeView | null;
+    reference?: TaskReferenceView | null;
     roleId?: number | null;
     recurrence?: string | null;
     status?: TaskInstanceListView['status'];
@@ -40,7 +42,7 @@ function instance(overrides: {
             assigned_to: overrides.assignee?.user_id ?? null,
             assigned_role_id: overrides.roleId ?? null,
             recurrence: overrides.recurrence ?? null,
-            reference: null,
+            reference: overrides.reference ?? null,
         },
     };
 }
@@ -74,7 +76,7 @@ describe('parseDateParam', () => {
 
 describe('buildInstanceRows', () => {
     it('shows the named assignee', () => {
-        const [row] = buildInstanceRows([instance({ id: 1, assignee: { user_id: 5, name: 'Bob' } })], roles, 1);
+        const [row] = buildInstanceRows([instance({ id: 1, assignee: { user_id: 5, name: 'Bob', active: true } })], roles, 1);
         expect(row.assignee).toBe('Bob');
     });
 
@@ -91,6 +93,34 @@ describe('buildInstanceRows', () => {
     it('says Unassigned when there is neither', () => {
         const [row] = buildInstanceRows([instance({ id: 1 })], roles, 1);
         expect(row.assignee).toBe('Unassigned');
+    });
+
+    it('flags a deactivated named assignee as inactive', () => {
+        const [active, inactive] = buildInstanceRows([
+            instance({ id: 1, title: 'A', assignee: { user_id: 5, name: 'Bob', active: true } }),
+            instance({ id: 2, title: 'B', assignee: { user_id: 6, name: 'Sam', active: false } }),
+        ], roles, 1);
+
+        expect(active.assigneeInactive).toBe(false);
+        expect(inactive.assigneeInactive).toBe(true);
+    });
+
+    it('never flags a role-targeted task', () => {
+        const [row] = buildInstanceRows([instance({ id: 1, roleId: 3 })], roles, 1);
+        expect(row.assigneeInactive).toBe(false);
+    });
+
+    it('flags an inactive shelf-guide reference, and only that', () => {
+        const reference = (active: boolean): TaskReferenceView =>
+            ({ branch_section_id: 4, folder_id: 9, name: 'Dairy fridge › Top shelf', active });
+
+        const [on, off, none] = buildInstanceRows([
+            instance({ id: 1, title: 'A', reference: reference(true) }),
+            instance({ id: 2, title: 'B', reference: reference(false) }),
+            instance({ id: 3, title: 'C' }),
+        ], roles, 1);
+
+        expect([on.referenceInactive, off.referenceInactive, none.referenceInactive]).toEqual([false, true, false]);
     });
 
     it('sorts by branch then title without mutating the input', () => {

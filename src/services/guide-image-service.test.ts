@@ -154,7 +154,7 @@ describe('GuideImageService.getTaskReferenceImages', () => {
             image({ fileUrl: '/api/guide-images/30/file?v=2', thumbUrl: '/api/guide-images/30/thumb?v=2' }),
         ]);
 
-        const [view] = await GuideImageService.getTaskReferenceImages({ branch_section_id: 4, folder_id: 9, name: 'x' }, 12);
+        const [view] = await GuideImageService.getTaskReferenceImages({ branch_section_id: 4, folder_id: 9, name: 'x', active: true }, 12);
 
         expect(GuideImageRepository.getLevel).toHaveBeenCalledWith(4, 9);
         expect(view.fileUrl).toBe('/api/guide-images/30/file?v=2&instance=12');

@@ -2,7 +2,8 @@ import { Prisma, TaskStatus } from '@prisma/client';
 import { db } from '@/lib/db';
 import { InvalidStatusTransitionError } from '@/exceptions/invalid-status-transition-error';
 import { toDateOnlyString } from '@/types/date-only';
-import { TaskInstanceDetailView, TaskInstanceListView, TaskReferenceView } from '@/types/task-instance';
+import { TaskInstanceDetailView, TaskInstanceListView } from '@/types/task-instance';
+import { folderIdsOffPath, taskLinksSelect, toAssigneeView, toReferenceView } from '@/repository/task-links';
 
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
@@ -39,12 +40,8 @@ const instanceInclude = {
             assignedTo: true,
             assignedRoleId: true,
             recurrence: true,
-            branchSectionId: true,
-            guideFolderId: true,
             branch: { select: { name: true } },
-            assignee: { select: { userId: true, name: true } },
-            branchSection: { select: { sectionType: { select: { name: true } } } },
-            guideFolder: { select: { name: true } },
+            ...taskLinksSelect,
         },
     },
     completer: { select: { name: true } },
@@ -63,10 +60,9 @@ export class TaskInstanceRepository {
             orderBy: [{ dueDate: 'desc' }, { instanceId: 'asc' }],
         });
 
-        return instances.map((instance) => {
-            const { media, ...rest } = TaskInstanceRepository.toView(instance);
-            return { ...rest, latest_photo: media[0] ?? null };
-        });
+        const views = await TaskInstanceRepository.toViews(instances);
+
+        return views.map(({ media, ...rest }) => ({ ...rest, latest_photo: media[0] ?? null }));
     }
 
     static async getTaskInstanceById(instanceId: number): Promise<TaskInstanceDetailView | null> {
@@ -75,7 +71,7 @@ export class TaskInstanceRepository {
             include: instanceInclude,
         });
 
-        return instance ? TaskInstanceRepository.toView(instance) : null;
+        return instance ? TaskInstanceRepository.toDetailView(instance) : null;
     }
 
     /** Minimal read used by the service to decide permission and status before a write. */
@@ -114,7 +110,7 @@ export class TaskInstanceRepository {
     }): Promise<TaskInstanceDetailView> {
         const { instanceId, completedBy, filePath, completedAt } = params;
 
-        return db.$transaction(async (tx) => {
+        const instance = await db.$transaction(async (tx) => {
             const claimed = await tx.taskInstance.updateMany({
                 where: { instanceId, status: TaskStatus.pending },
                 data: { status: TaskStatus.completed, completedBy, completedAt },
@@ -133,13 +129,13 @@ export class TaskInstanceRepository {
                 },
             });
 
-            const instance = await tx.taskInstance.findUniqueOrThrow({
+            return tx.taskInstance.findUniqueOrThrow({
                 where: { instanceId },
                 include: instanceInclude,
             });
-
-            return TaskInstanceRepository.toView(instance);
         });
+
+        return TaskInstanceRepository.toDetailView(instance);
     }
 
     /** Conditional on `completed` for the same reason as completeInstance: approve racing decline, or a double click, must not both land. */
@@ -151,7 +147,7 @@ export class TaskInstanceRepository {
     }): Promise<TaskInstanceDetailView> {
         const { instanceId, decision, reviewedBy, reviewedAt } = params;
 
-        return db.$transaction(async (tx) => {
+        const instance = await db.$transaction(async (tx) => {
             const claimed = await tx.taskInstance.updateMany({
                 where: { instanceId, status: TaskStatus.completed },
                 data: { status: decision, reviewedBy, reviewedAt },
@@ -161,13 +157,13 @@ export class TaskInstanceRepository {
                 throw await TaskInstanceRepository.lostRace(tx, instanceId, decision);
             }
 
-            const instance = await tx.taskInstance.findUniqueOrThrow({
+            return tx.taskInstance.findUniqueOrThrow({
                 where: { instanceId },
                 include: instanceInclude,
             });
-
-            return TaskInstanceRepository.toView(instance);
         });
+
+        return TaskInstanceRepository.toDetailView(instance);
     }
 
     /** The error for a conditional write that matched nothing: someone else changed the status first, so report what it is now. */
@@ -288,20 +284,19 @@ export class TaskInstanceRepository {
         };
     }
 
-    private static toReference(task: InstanceWithJoins['task']): TaskReferenceView | null {
-        if (task.branchSectionId === null || task.branchSection === null) {
-            return null;
-        }
+    /** Maps a batch with one off-path folder query for all of it, not one per row. */
+    private static async toViews(instances: InstanceWithJoins[]): Promise<TaskInstanceDetailView[]> {
+        const foldersOff = await folderIdsOffPath(instances.map((instance) => instance.task));
 
-        const section = task.branchSection.sectionType.name;
-        return {
-            branch_section_id: task.branchSectionId,
-            folder_id: task.guideFolderId,
-            name: task.guideFolder ? `${section} › ${task.guideFolder.name}` : section,
-        };
+        return instances.map((instance) => TaskInstanceRepository.toView(instance, foldersOff));
     }
 
-    private static toView(instance: InstanceWithJoins): TaskInstanceDetailView {
+    private static async toDetailView(instance: InstanceWithJoins): Promise<TaskInstanceDetailView> {
+        const [view] = await TaskInstanceRepository.toViews([instance]);
+        return view;
+    }
+
+    private static toView(instance: InstanceWithJoins, foldersOff: ReadonlySet<number>): TaskInstanceDetailView {
         return {
             instance_id: instance.instanceId,
             task_id: instance.taskId,
@@ -322,11 +317,9 @@ export class TaskInstanceRepository {
                 assigned_to: instance.task.assignedTo,
                 assigned_role_id: instance.task.assignedRoleId,
                 recurrence: instance.task.recurrence,
-                reference: TaskInstanceRepository.toReference(instance.task),
+                reference: toReferenceView(instance.task, foldersOff),
             },
-            assignee: instance.task.assignee
-                ? { user_id: instance.task.assignee.userId, name: instance.task.assignee.name }
-                : null,
+            assignee: toAssigneeView(instance.task),
             media: instance.media.map((media) => ({
                 media_id: media.mediaId,
                 file_path: media.filePath,

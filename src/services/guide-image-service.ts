@@ -8,7 +8,7 @@ import {
     GuideUploadView,
     UpdateGuideImageInput,
 } from '@/types/shelf-guide'
-import { TaskReferenceView } from '@/types/task-instance'
+import { TaskReferenceView } from '@/types/task'
 import { GuideImageNotFoundError } from '@/exceptions/guide-image-not-found-error'
 import { GuidePhotoKeyInUseError } from '@/exceptions/guide-photo-key-in-use-error'
 import { InactiveGuideParentError } from '@/exceptions/inactive-guide-parent-error'

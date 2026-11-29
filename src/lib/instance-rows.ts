@@ -15,6 +15,8 @@ export interface InstanceRow {
     description: string | null;
     branchName: string;
     assignee: string;
+    /** A named assignee since deactivated; a role-targeted task is never flagged. */
+    assigneeInactive: boolean;
     schedule: string;
     dueDate: string;
     status: TaskStatus;
@@ -23,6 +25,8 @@ export interface InstanceRow {
     photoMediaId: number | null;
     /** The shelf-guide level showing how it should look, e.g. "Dairy fridge › Top shelf"; null when the task has none. */
     referenceName: string | null;
+    /** The reference is turned off somewhere on its path, so staff can't open it in the guide. */
+    referenceInactive: boolean;
     reviewedByName: string | null;
     reviewedDate: string | null;
     /** Completed by someone else: the backend refuses self-review, so the button is only offered when it could work. */
@@ -73,6 +77,7 @@ export function buildInstanceRows(
             branchName: instance.task.branch_name,
             assignee: instance.assignee?.name
                 ?? (roleId !== null ? (roleNames.get(roleId) ?? `#${roleId}`) : words.unassigned),
+            assigneeInactive: instance.assignee?.active === false,
             schedule: describeRecurrence(instance.task.recurrence, words.recurrence),
             dueDate: instance.due_date,
             status: instance.status,
@@ -80,6 +85,7 @@ export function buildInstanceRows(
             completedDate: dateOnly(instance.completed_at),
             photoMediaId: instance.latest_photo?.media_id ?? null,
             referenceName: instance.task.reference?.name ?? null,
+            referenceInactive: instance.task.reference?.active === false,
             reviewedByName: instance.reviewed_by_name,
             reviewedDate: dateOnly(instance.reviewed_at),
             canReview: instance.status === "completed" && instance.completed_by !== viewerUserId,

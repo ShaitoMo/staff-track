@@ -1,14 +1,17 @@
 import { Prisma } from "@prisma/client";
-import { CreateTaskInput, Task, UpdateTaskInput } from "../types/task";
+import { CreateTaskInput, Task, TaskView, UpdateTaskInput } from "../types/task";
 import { db } from "@/lib/db";
 import { TaskInstanceRepository } from "@/repository/task-instance-repository";
 import { TaskNotFoundError } from "@/exceptions/task-not-found-error";
 import { InvalidTaskAssignmentError } from "@/exceptions/invalid-task-assignment-error";
+import { folderIdsOffPath, taskLinksInclude, toAssigneeView, toReferenceView } from "@/repository/task-links";
+
+type TaskWithLinks = Prisma.TaskGetPayload<{ include: typeof taskLinksInclude }>;
 
 export class TasksRepository {
-    static async getAllTasks(): Promise<Task[]> {
-        const tasks = await db.task.findMany();
-        return tasks.map(TasksRepository.toTask);
+    static async getAllTasks(): Promise<TaskView[]> {
+        const tasks = await db.task.findMany({ include: taskLinksInclude });
+        return TasksRepository.toViews(tasks);
     }
 
     /**
@@ -56,12 +59,18 @@ export class TasksRepository {
         return tasks.map(TasksRepository.toTask);
     }
 
-    static async getTaskById(taskId: number): Promise<Task | null> {
+    static async getTaskById(taskId: number): Promise<TaskView | null> {
         const task = await db.task.findUnique({
             where: { taskId },
+            include: taskLinksInclude,
         });
 
-        return task ? TasksRepository.toTask(task) : null;
+        if (!task) {
+            return null;
+        }
+
+        const [view] = await TasksRepository.toViews([task]);
+        return view;
     }
 
     static async updateTask(taskId: number, data: UpdateTaskInput): Promise<Task> {
@@ -91,6 +100,17 @@ export class TasksRepository {
             }
             throw error
         }
+    }
+
+    /** One off-path folder query for the whole batch. */
+    private static async toViews(tasks: TaskWithLinks[]): Promise<TaskView[]> {
+        const foldersOff = await folderIdsOffPath(tasks);
+
+        return tasks.map((task) => ({
+            ...TasksRepository.toTask(task),
+            assignee: toAssigneeView(task),
+            reference: toReferenceView(task, foldersOff),
+        }));
     }
 
     private static toTask(task: {

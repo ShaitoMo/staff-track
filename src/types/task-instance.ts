@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DateOnlySchema } from '@/types/date-only';
+import type { TaskAssigneeView, TaskReferenceView } from '@/types/task';
 
 /** Mirrors the task_status enum; spelled out so this layer stays free of Prisma. */
 export const TASK_STATUSES = ['pending', 'completed', 'verified', 'rejected'] as const;
@@ -95,12 +96,6 @@ export interface MediaView {
     server_timestamp: Date;
 }
 
-export interface TaskReferenceView {
-    branch_section_id: number;
-    folder_id: number | null;
-    name: string; // 'Dairy fridge', or 'Dairy fridge › Top shelf' for a folder
-}
-
 interface TaskInstanceBase {
     instance_id: number;
     task_id: number;
@@ -125,7 +120,7 @@ interface TaskInstanceBase {
         reference: TaskReferenceView | null;
     };
     /** Named person the task targets; null when it targets a whole role. */
-    assignee: { user_id: number; name: string } | null;
+    assignee: TaskAssigneeView | null;
 }
 
 /** List row: only the newest photo, to keep the daily list light. */
