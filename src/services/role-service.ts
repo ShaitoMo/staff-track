@@ -9,10 +9,4 @@ export class RoleService {
     static async createRole(data: CreateRoleInput): Promise<Role> {
         return RoleRepository.createRole(data)
     }
-    static async getRoleById(roleId: number): Promise<Role | null> {
-        return RoleRepository.getRoleById(roleId)
-    }
-    static async updateRole(roleId: number, data: CreateRoleInput): Promise<Role> {
-        return RoleRepository.updateRole(roleId, data)
-    }
 }

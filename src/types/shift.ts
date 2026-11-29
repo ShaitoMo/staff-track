@@ -19,14 +19,6 @@ export const ShiftFiltersSchema = z.object({
 
 export type ShiftFiltersInput = z.infer<typeof ShiftFiltersSchema>;
 
-/**
- * GET /api/users/:userId/shifts takes the same date window, but the user comes from the path
- * rather than the query — so the id filters are dropped instead of being restated here.
- */
-export const UserShiftFiltersSchema = ShiftFiltersSchema.pick({ from: true, to: true });
-
-export type UserShiftFiltersInput = z.infer<typeof UserShiftFiltersSchema>;
-
 // ---------- Creation (POST /api/shifts) ----------
 
 /**

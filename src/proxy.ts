@@ -22,8 +22,7 @@ const PUBLIC_PATHS = new Set(['/api/auth/login', '/api/auth/refresh', '/api/auth
  * Authenticates every request except static assets, on the Node.js runtime Proxy defaults to since Next 16.
  * Header stripping runs before the public-path check, not inside it, so a public route that later
  * reads identity sees 'nobody' rather than forged headers, with no sanitizing of its own required.
- * On success, page Server Components read the stamped x-auth-* headers directly via next/headers
- * instead of calling back into /api/auth/me.
+ * On success, page Server Components read the stamped x-auth-* headers directly via next/headers.
  */
 export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers)

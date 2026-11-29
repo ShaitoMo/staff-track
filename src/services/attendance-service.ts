@@ -4,7 +4,6 @@ import {
     ImportedPunch,
 } from '@/repository/attendance-repository'
 import { BranchRepository } from '@/repository/branch-repository'
-import { ImportBatchRepository } from '@/repository/import-batch-repository'
 import { UserRepository } from '@/repository/user-repository'
 import { UserBranchRepository } from '@/repository/user-branch-repository'
 import {
@@ -15,7 +14,6 @@ import {
     UpdateAttendanceInput,
 } from '@/types/attendance'
 import { ImportAttendanceInput, ImportAttendanceResult } from '@/types/attendance-import'
-import { ImportBatchView } from '@/types/import-batch'
 import {
     ImportRowError,
     MAX_IMPORT_BYTES,
@@ -172,10 +170,6 @@ export class AttendanceService {
             records_skipped: resolved.length - created,
             errors: AttendanceService.byRow(errors),
         };
-    }
-
-    static async getImportBatches(): Promise<ImportBatchView[]> {
-        return ImportBatchRepository.getImportBatches()
     }
 
     /**

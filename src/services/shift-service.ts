@@ -13,11 +13,9 @@ import {
     ShiftFiltersInput,
     ShiftView,
     UpdateShiftInput,
-    UserShiftFiltersInput,
 } from '@/types/shift'
 import { DateOnlySchema, toDateOnlyString } from '@/types/date-only'
 import { TimeOnlySchema } from '@/types/time-only'
-import { UserNotFoundError } from '@/exceptions/user-not-found-error'
 import { ShiftNotFoundError } from '@/exceptions/shift-not-found-error'
 import { RegisterNotFoundError } from '@/exceptions/register-not-found-error'
 import { RegisterNotAtBranchError } from '@/exceptions/register-not-at-branch-error'
@@ -73,19 +71,6 @@ export class ShiftService {
             periods: periods.map((period) => ({ period_id: period.periodId, name: period.name })),
             shifts,
         }
-    }
-
-    static async getShiftsForUser(
-        userId: number,
-        filters: UserShiftFiltersInput,
-    ): Promise<ShiftView[]> {
-        const user = await UserRepository.getUserById(userId)
-
-        if (!user) {
-            throw new UserNotFoundError()
-        }
-
-        return ShiftRepository.getShifts({ userId, from: filters.from, to: filters.to })
     }
 
     /**

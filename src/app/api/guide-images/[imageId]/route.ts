@@ -7,31 +7,6 @@ import { UpdateGuideImageSchema } from '@/types/shelf-guide'
 import { GuideImageNotFoundError } from '@/exceptions/guide-image-not-found-error'
 import { invalidIdResponse } from '@/lib/error-response'
 
-export async function GET(
-    req: NextRequest,
-    ctx: RouteContext<'/api/guide-images/[imageId]'>
-) {
-    const imageId = parseNumericId((await ctx.params).imageId);
-
-    if (imageId === null) {
-        return invalidIdResponse('imageId');
-    }
-
-    const user = requireAuthenticated(req);
-
-    if (user instanceof NextResponse) {
-        return user;
-    }
-
-    try {
-        const image = await GuideImageService.getImage(imageId);
-        requireGuideAccess(user, image, GuideImageNotFoundError)
-        return NextResponse.json(image.view, { status: 200 });
-    } catch (error) {
-        return guideErrorResponse(error, 'Failed to fetch photo');
-    }
-}
-
 /** PATCH /api/guide-images/:id — `title` (blank clears it) and/or a fresh photoKey + thumbKey pair to replace the files. */
 export async function PATCH(
     req: NextRequest,
