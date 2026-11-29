@@ -29,7 +29,7 @@ export function toAssigneeView(task: TaskLinksRow): TaskAssigneeView | null {
     return { user_id: task.assignee.userId, name: task.assignee.name, active: task.assignee.isActive };
 }
 
-/** `foldersOffPath`: folders that are off themselves or sit below one that is (see folderIdsOffPath). */
+/** `foldersOffPath`: folders that are off themselves or sit below one that is (see offPathFoldersOf). */
 export function toReferenceView(task: TaskLinksRow, foldersOffPath: ReadonlySet<number>): TaskReferenceView | null {
     if (task.branchSectionId === null || task.branchSection === null) {
         return null;
@@ -47,7 +47,7 @@ export function toReferenceView(task: TaskLinksRow, foldersOffPath: ReadonlySet<
 }
 
 /** One query for a whole list: which of these tasks' folders staff can't reach. */
-export async function folderIdsOffPath(tasks: TaskLinksRow[]): Promise<Set<number>> {
+export async function offPathFoldersOf(tasks: TaskLinksRow[]): Promise<Set<number>> {
     const folderIds = [...new Set(tasks.flatMap((task) => task.guideFolderId ?? []))];
 
     return GuideFolderRepository.folderIdsOffPath(folderIds);

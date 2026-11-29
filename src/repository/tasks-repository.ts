@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { TaskInstanceRepository } from "@/repository/task-instance-repository";
 import { TaskNotFoundError } from "@/exceptions/task-not-found-error";
 import { InvalidTaskAssignmentError } from "@/exceptions/invalid-task-assignment-error";
-import { folderIdsOffPath, taskLinksInclude, toAssigneeView, toReferenceView } from "@/repository/task-links";
+import { offPathFoldersOf, taskLinksInclude, toAssigneeView, toReferenceView } from "@/repository/task-links";
 
 type TaskWithLinks = Prisma.TaskGetPayload<{ include: typeof taskLinksInclude }>;
 
@@ -104,7 +104,7 @@ export class TasksRepository {
 
     /** One off-path folder query for the whole batch. */
     private static async toViews(tasks: TaskWithLinks[]): Promise<TaskView[]> {
-        const foldersOff = await folderIdsOffPath(tasks);
+        const foldersOff = await offPathFoldersOf(tasks);
 
         return tasks.map((task) => ({
             ...TasksRepository.toTask(task),

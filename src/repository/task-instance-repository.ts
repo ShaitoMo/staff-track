@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { InvalidStatusTransitionError } from '@/exceptions/invalid-status-transition-error';
 import { toDateOnlyString } from '@/types/date-only';
 import { TaskInstanceDetailView, TaskInstanceListView } from '@/types/task-instance';
-import { folderIdsOffPath, taskLinksSelect, toAssigneeView, toReferenceView } from '@/repository/task-links';
+import { offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } from '@/repository/task-links';
 
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
@@ -286,7 +286,7 @@ export class TaskInstanceRepository {
 
     /** Maps a batch with one off-path folder query for all of it, not one per row. */
     private static async toViews(instances: InstanceWithJoins[]): Promise<TaskInstanceDetailView[]> {
-        const foldersOff = await folderIdsOffPath(instances.map((instance) => instance.task));
+        const foldersOff = await offPathFoldersOf(instances.map((instance) => instance.task));
 
         return instances.map((instance) => TaskInstanceRepository.toView(instance, foldersOff));
     }
