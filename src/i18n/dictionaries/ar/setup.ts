@@ -54,6 +54,10 @@ export const users: typeof enUsers = {
     machineIdAt: (branch) => `رقم الموظف في جهاز البصمة في ${isolate(branch)} (اختياري)`,
     machineIdPlaceholder: "رقم الموظف في جهاز البصمة (اختياري)",
     createUser: "إنشاء المستخدم",
+    deactivate: words.deactivate,
+    deactivateTitle: "إيقاف هذا المستخدم؟",
+    deactivateDescription: (name) =>
+        `لن يمكن تسجيل الدخول بحساب ${isolate(name)}، وستنتهي جلسته خلال 10 دقائق. يُحتفظ بالسجل، ويمكنك تفعيل الحساب مجددًا في أي وقت.`,
     errors: {
         name: "يجب أن يكون الاسم بين 3 و50 حرفًا.",
         phone: words.phoneRequired,
