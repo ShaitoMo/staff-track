@@ -84,7 +84,7 @@ function task(overrides: Partial<Task> = {}): Task {
 
 /** Stages a stored task and the row the update would return, then runs the patch. */
 function patch(stored: Task, data: UpdateTaskInput, result: Task = { ...stored, ...data } as Task) {
-    getTaskById.mockResolvedValue(stored);
+    getTaskById.mockResolvedValue({ ...stored, assignee: null, reference: null });
     updateTask.mockResolvedValue(result);
 
     return TaskService.updateTask(TASK_ID, data);

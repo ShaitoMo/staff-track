@@ -23,6 +23,7 @@ export const tasks: typeof en = {
     active: "نشطة",
     inactive: "غير نشطة",
     unassigned: "غير مسندة",
+    inactiveMarker: "(غير نشط)",
     recurrence: {
         oneOff: "مرة واحدة",
         daily: "يوميًا",

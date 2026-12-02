@@ -7,11 +7,11 @@ An internal ops tool for a multi-branch market chain: scheduling, task tracking,
 ### People & Access
 
 **User**:
-A person with a login (phone + password) and exactly one Role. Covers the owner, managers, and staff (cashier, stocker, etc.) alike — there is no separate "employee" entity or flag anywhere in the system.
+A person with a login (phone + password) and exactly one Role. Covers the owner, managers, and staff (cashier, stocker, etc.) alike — there is no separate "employee" entity or flag anywhere in the system. A User's name and phone are changed by an Owner or Manager, not by the User themselves.
 _Avoid_: Employee, Staff member (as a formal term)
 
 **Role**:
-A named permission level assigned to a User (e.g. owner, manager, cashier, stocker). Only `owner` and `manager` are enforced by name in code; every other role is treated uniformly as self-scoped, with no built-in distinction between e.g. cashier and stocker.
+A named permission level assigned to a User (e.g. owner, manager, cashier, stocker). Only `owner` and `manager` are enforced by name in code; every other role is treated uniformly as self-scoped, with no built-in distinction between e.g. cashier and stocker. Only the Owner creates Roles, and a Role's name is fixed once created.
 _Avoid_: Permission, Group
 
 **Owner**:
@@ -19,7 +19,7 @@ The Role with unrestricted access across every Branch. Typically has no Branch l
 _Avoid_: Admin, Superuser
 
 **Manager**:
-The Role restricted to acting within their own linked Branch(es), via UserBranch.
+The Role restricted to acting within their own linked Branch(es), via UserBranch. A Manager edits the Users at their Branches but doesn't create them; only the Owner adds a User.
 _Avoid_: Supervisor
 
 **Change password**:

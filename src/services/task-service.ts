@@ -13,7 +13,7 @@ import {
     WINDOW_DAYS,
 } from '@/lib/recurrence';
 import { machineDayOf } from '@/lib/machine-time';
-import { CreateTaskInput, Task, UpdateTaskInput } from '../types/task';
+import { CreateTaskInput, Task, TaskView, UpdateTaskInput } from '../types/task';
 import { logger } from '@/lib/logger';
 import { RoleNotFoundError } from '@/exceptions/role-not-found-error';
 import { UserNotAtBranchError } from '@/exceptions/user-not-at-branch-error';
@@ -24,11 +24,11 @@ import { InvalidTaskReferenceError } from '@/exceptions/invalid-task-reference-e
 
 export class TaskService {
 
-    static async getAllTasks(): Promise<Task[]> {
+    static async getAllTasks(): Promise<TaskView[]> {
         return TasksRepository.getAllTasks();
     }
 
-    static async getTaskById(taskId: number): Promise<Task | null> {
+    static async getTaskById(taskId: number): Promise<TaskView | null> {
         return TasksRepository.getTaskById(taskId);
     }
 
