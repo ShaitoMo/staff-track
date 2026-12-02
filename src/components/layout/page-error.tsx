@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 export function PageError({ t, onRetry }: { t: Dictionary; onRetry: () => void }) {
     return (
         <Empty>
+            <title>{`${t.common.pageError.title} · ${t.common.appName}`}</title>
             <EmptyHeader>
                 <EmptyMedia variant="icon">
                     <AlertCircleIcon />

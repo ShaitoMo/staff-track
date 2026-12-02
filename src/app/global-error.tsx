@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { PageError } from "@/components/layout/page-error";
 import { dictionaries } from "@/i18n/dictionaries";
 import { DEFAULT_LOCALE, dirOf, isLocale, LOCALE_COOKIE, type Locale } from "@/i18n/locales";
+import { fontVariables } from "./root-fonts";
 import "./globals.css";
 
 const neverChanges = () => () => {};
@@ -24,9 +25,8 @@ export default function GlobalError({ error, unstable_retry }: { error: Error & 
     }, [error]);
 
     return (
-        <html lang={locale} dir={dirOf(locale)} className="h-full antialiased">
+        <html lang={locale} dir={dirOf(locale)} className={`${fontVariables} h-full antialiased`}>
             <body className="flex min-h-full flex-col">
-                <title>{`${t.common.pageError.title} · ${t.common.appName}`}</title>
                 <main className="flex min-h-screen flex-col">
                     <PageError t={t} onRetry={unstable_retry} />
                 </main>
