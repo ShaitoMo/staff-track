@@ -132,7 +132,8 @@ function PersonChip({
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction variant="destructive" onClick={remove}>
+                        {/* closed means already confirmed: the popup outlives the click while it fades */}
+                        <AlertDialogAction variant="destructive" disabled={!confirming} onClick={remove}>
                             {t.schedule.remove}
                         </AlertDialogAction>
                     </AlertDialogFooter>

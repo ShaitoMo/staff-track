@@ -62,6 +62,8 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     const [password, setPassword] = useState("");
     const [roleId, setRoleId] = useState<number | null>(initialValues?.roleId ?? null);
     const [isActive, setIsActive] = useState(initialValues?.isActive ?? true);
+    // what the server holds: a save can go through and still keep this form open when a branch link fails
+    const [savedActive, setSavedActive] = useState(initialValues?.isActive ?? true);
     const [branchSelections, setBranchSelections] = useState<Record<number, BranchSelection>>(() => {
         const initial: Record<number, BranchSelection> = {};
         for (const link of initialValues?.branchLinks ?? []) {
@@ -148,7 +150,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
         if (!isUserFormValid(validationErrors)) return;
 
         // deactivating locks the person out, so saving it asks first
-        if (canEditRoleAndStatus && initialValues?.isActive && !isActive) {
+        if (mode === "edit" && canEditRoleAndStatus && savedActive && !isActive) {
             setConfirmingDeactivate(true);
             return;
         }
@@ -180,10 +182,11 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
                 if (name !== initialValues?.name) patch.name = name;
                 if (phone !== initialValues?.phone) patch.phone = phone;
                 if (canEditRoleAndStatus && roleId !== initialValues?.roleId) patch.roleId = roleId ?? undefined;
-                if (canEditRoleAndStatus && isActive !== initialValues?.isActive) patch.isActive = isActive;
+                if (canEditRoleAndStatus && isActive !== savedActive) patch.isActive = isActive;
 
                 if (Object.keys(patch).length > 0) {
                     await updateUser(userId!, patch);
+                    setSavedActive(isActive);
                 }
 
                 const warnings = await applyBranchDiff(userId!);
@@ -340,11 +343,11 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>{t.users.deactivateTitle}</AlertDialogTitle>
-                        <AlertDialogDescription>{t.users.deactivateDescription(name)}</AlertDialogDescription>
+                        <AlertDialogDescription>{t.users.deactivateDescription(initialValues?.name ?? name)}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction onClick={save}>{t.users.deactivate}</AlertDialogAction>
+                        <AlertDialogAction disabled={!confirmingDeactivate} onClick={save}>{t.users.deactivate}</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
