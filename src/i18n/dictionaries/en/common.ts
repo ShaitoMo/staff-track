@@ -20,6 +20,18 @@ export const common = {
         title: "Photo unavailable",
         description: "This photo was removed, or you no longer have access to it. Close this tab to go back.",
     },
+    /** The link out of an error or not-found page; "/" is the dashboard or the staff home. */
+    backToStart: "Go to the start page",
+    notFound: {
+        title: "Page not found",
+        description: "This page doesn't exist, or the link is out of date.",
+    },
+    /** A page that crashed. */
+    pageError: {
+        title: "Something went wrong",
+        description: "This page couldn't be shown. Try again, or go to the start page.",
+        retry: "Try again",
+    },
     /** The Previous / Next pager under a long list. */
     pagination: {
         label: "Pages",
