@@ -47,6 +47,10 @@ export const users = {
     machineIdAt: (branch: string) => `Machine employee ID at ${isolate(branch)} (optional)`,
     machineIdPlaceholder: "Machine employee ID (optional)",
     createUser: "Create user",
+    deactivate: words.deactivate,
+    deactivateTitle: "Deactivate this user?",
+    deactivateDescription: (name: string) =>
+        `${isolate(name)} won't be able to sign in, and will be signed out within 10 minutes. Their history is kept, and you can activate them again at any time.`,
     errors: {
         name: "Name must be between 3 and 50 characters.",
         phone: words.phoneRequired,

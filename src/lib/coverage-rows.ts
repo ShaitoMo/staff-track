@@ -1,4 +1,3 @@
-import { CoverageGapRow } from "@/types/coverage-gap";
 import { CoverageRequirementView } from "@/types/coverage-requirement";
 import { intlLocale, type Locale } from "@/i18n/locales";
 import { toDateOnlyString } from "@/types/date-only";
@@ -110,65 +109,4 @@ export function buildRequirementGrid(
 
 export function sortPeriods(periods: ShiftPeriodView[]): ShiftPeriodView[] {
     return [...periods].sort((a, b) => a.sortOrder - b.sortOrder || a.defaultStart.localeCompare(b.defaultStart));
-}
-
-export interface WeeklyDay {
-    shiftDate: string;
-    required: number;
-    scheduled: number;
-    /** Positions still unfilled; 0 when fully staffed or over-staffed. */
-    shortfall: number;
-}
-
-export interface WeeklyCoverageRow {
-    roleName: string;
-    periodName: string;
-    days: WeeklyDay[];
-}
-
-/** Joins the raw gap rows with names and fills all seven days, ordered by role then period. */
-export function buildWeeklyCoverage(
-    gaps: CoverageGapRow[],
-    roles: Role[],
-    periods: ShiftPeriodView[],
-    weekStart: string,
-): WeeklyCoverageRow[] {
-    const roleNames = new Map(roles.map((role) => [role.roleId, role.name]));
-    const periodById = new Map(periods.map((period) => [period.periodId, period]));
-    const dates = weekDates(weekStart);
-
-    const groups = new Map<string, { roleId: number; periodId: number; byDate: Map<string, CoverageGapRow> }>();
-    for (const gap of gaps) {
-        // A role the viewer can't see (e.g. owner, for a manager) is left out rather than shown as "Role 1".
-        if (!roleNames.has(gap.roleId)) continue;
-
-        const key = `${gap.roleId}:${gap.periodId}`;
-        const group = groups.get(key) ?? { roleId: gap.roleId, periodId: gap.periodId, byDate: new Map() };
-        group.byDate.set(gap.shiftDate, gap);
-        groups.set(key, group);
-    }
-
-    return [...groups.values()]
-        .map((group) => ({
-            roleName: roleNames.get(group.roleId) ?? "",
-            period: periodById.get(group.periodId),
-            periodId: group.periodId,
-            days: dates.map((shiftDate): WeeklyDay => {
-                const row = group.byDate.get(shiftDate);
-                const required = row?.requiredCount ?? 0;
-                const scheduled = row?.scheduledCount ?? 0;
-                return { shiftDate, required, scheduled, shortfall: Math.max(0, required - scheduled) };
-            }),
-        }))
-        .sort(
-            (a, b) =>
-                a.roleName.localeCompare(b.roleName) ||
-                (a.period?.sortOrder ?? 0) - (b.period?.sortOrder ?? 0) ||
-                a.periodId - b.periodId,
-        )
-        .map((row) => ({
-            roleName: row.roleName,
-            periodName: row.period?.name ?? `Period ${row.periodId}`,
-            days: row.days,
-        }));
 }

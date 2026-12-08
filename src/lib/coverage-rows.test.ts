@@ -1,13 +1,11 @@
 import {
     addDays,
     buildRequirementGrid,
-    buildWeeklyCoverage,
     formatDay,
     mondayOf,
     parseRequiredCount,
     sortPeriods,
 } from '@/lib/coverage-rows';
-import { CoverageGapRow } from '@/types/coverage-gap';
 import { CoverageRequirementView } from '@/types/coverage-requirement';
 import { ShiftPeriodView } from '@/types/shift-period';
 
@@ -95,63 +93,5 @@ describe('sortPeriods', () => {
 
         expect(sortPeriods(input).map((p) => p.name)).toEqual(['Early', 'Morning', 'Evening']);
         expect(input[0]).toBe(evening);
-    });
-});
-
-describe('buildWeeklyCoverage', () => {
-    const weekStart = '2026-09-28';
-
-    function gap(shiftDate: string, required: number, scheduled: number, roleId = 1, periodId = 10): CoverageGapRow {
-        return { shiftDate, roleId, periodId, requiredCount: required, scheduledCount: scheduled };
-    }
-
-    it('returns nothing for a branch with no requirements', () => {
-        expect(buildWeeklyCoverage([], [cashier], [morning], weekStart)).toEqual([]);
-    });
-
-    it('fills all seven days and computes the shortfall', () => {
-        const rows = buildWeeklyCoverage([gap('2026-09-28', 2, 1), gap('2026-09-29', 2, 3)], [cashier], [morning], weekStart);
-
-        expect(rows).toHaveLength(1);
-        expect(rows[0].roleName).toBe('Cashier');
-        expect(rows[0].periodName).toBe('Morning');
-        expect(rows[0].days.map((day) => day.shiftDate)).toEqual([
-            '2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04',
-        ]);
-        expect(rows[0].days[0]).toMatchObject({ required: 2, scheduled: 1, shortfall: 1 });
-        expect(rows[0].days[1]).toMatchObject({ required: 2, scheduled: 3, shortfall: 0 });
-        expect(rows[0].days[2]).toMatchObject({ required: 0, scheduled: 0, shortfall: 0 });
-    });
-
-    it('orders by role name, then period order', () => {
-        const rows = buildWeeklyCoverage(
-            [gap('2026-09-28', 1, 0, 1, 11), gap('2026-09-28', 1, 0, 1, 10), gap('2026-09-28', 1, 0, 2, 10)],
-            [cashier, baker],
-            [morning, evening],
-            weekStart,
-        );
-
-        expect(rows.map((row) => `${row.roleName}/${row.periodName}`)).toEqual([
-            'Baker/Morning',
-            'Cashier/Morning',
-            'Cashier/Evening',
-        ]);
-    });
-
-    it('leaves out a role the viewer cannot see instead of showing its id', () => {
-        const rows = buildWeeklyCoverage(
-            [gap('2026-09-28', 1, 0, 99, 10), gap('2026-09-28', 1, 0, 1, 10)],
-            [cashier],
-            [morning],
-            weekStart,
-        );
-
-        expect(rows.map((row) => row.roleName)).toEqual(['Cashier']);
-    });
-
-    it('falls back to a placeholder name for an unknown period', () => {
-        const rows = buildWeeklyCoverage([gap('2026-09-28', 1, 0, 1, 98)], [cashier], [], weekStart);
-
-        expect(rows[0].periodName).toBe('Period 98');
     });
 });

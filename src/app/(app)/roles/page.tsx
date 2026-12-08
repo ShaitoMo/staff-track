@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AccessMessage } from "@/components/layout/access-message";
 import { BranchStack } from "@/components/layout/branch-stack";
-import { WeekNav } from "@/components/layout/week-nav";
 import { CoverageSection } from "@/components/coverage/coverage-section";
 import { RoleForm } from "@/components/roles/role-form";
 import { RoleList } from "@/components/roles/role-list";
@@ -12,8 +11,6 @@ import { ApiError } from "@/lib/api-client";
 import { getDictionary } from "@/i18n/server";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { fetchApi } from "@/lib/api-server";
-import { mondayOf } from "@/lib/coverage-rows";
-import { parseDateParam, todayDateString } from "@/lib/instance-rows";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { buildRoleMembers } from "@/lib/role-members";
 import { getSelectedBranchId, getSession } from "@/lib/session";
@@ -34,9 +31,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RolesPage({
     searchParams,
 }: {
-    searchParams: Promise<{ branch?: string; week?: string }>;
+    searchParams: Promise<{ branch?: string }>;
 }) {
-    const [{ branch, week }, session, t] = await Promise.all([searchParams, getSession(), getDictionary()]);
+    const [{ branch }, session, t] = await Promise.all([searchParams, getSession(), getDictionary()]);
 
     let branches: Branch[];
     let roles: Role[];
@@ -60,7 +57,6 @@ export default async function RolesPage({
 
     const branchId = await getSelectedBranchId(branch, branches);
     const branchName = branches.find((b) => b.branchId === branchId)?.name;
-    const weekStart = mondayOf(parseDateParam(week));
 
     return (
         <div className="flex flex-col gap-8">
@@ -87,21 +83,17 @@ export default async function RolesPage({
                         </EmptyHeader>
                     </Empty>
                 ) : branchId === undefined ? (
-                    // "All branches" in the top bar: one week nav, then every branch's coverage
-                    <>
-                        <WeekNav basePath="/roles" weekStart={weekStart} thisWeek={mondayOf(todayDateString())} query={{}} heading="h3" />
-                        <BranchStack branches={branches} basePath="/roles" query={{ week: weekStart }} heading="h3">
-                            {(b) => (
-                                <Suspense key={b.branchId} fallback={loading(t)}>
-                                    <CoverageSection branchId={b.branchId} weekStart={weekStart} roles={visibleRoles} showWeekNav={false} />
-                                </Suspense>
-                            )}
-                        </BranchStack>
-                    </>
+                    // "All branches" in the top bar: every branch's requirements, stacked
+                    <BranchStack branches={branches} basePath="/roles" query={{}} heading="h3">
+                        {(b) => (
+                            <Suspense key={b.branchId} fallback={loading(t)}>
+                                <CoverageSection branchId={b.branchId} roles={visibleRoles} />
+                            </Suspense>
+                        )}
+                    </BranchStack>
                 ) : (
-                    // Keyed by branch only: a new week reloads just the weekly table inside the section.
                     <Suspense key={branchId} fallback={loading(t)}>
-                        <CoverageSection branchId={branchId} weekStart={weekStart} roles={visibleRoles} />
+                        <CoverageSection branchId={branchId} roles={visibleRoles} />
                     </Suspense>
                 )}
             </section>

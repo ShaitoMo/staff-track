@@ -6,6 +6,16 @@ import { AlertCircleIcon } from "lucide-react";
 import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
 import { useIsDirty } from "@/components/layout/unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -52,6 +62,8 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     const [password, setPassword] = useState("");
     const [roleId, setRoleId] = useState<number | null>(initialValues?.roleId ?? null);
     const [isActive, setIsActive] = useState(initialValues?.isActive ?? true);
+    // what the server holds: a save can go through and still keep this form open when a branch link fails
+    const [savedActive, setSavedActive] = useState(initialValues?.isActive ?? true);
     const [branchSelections, setBranchSelections] = useState<Record<number, BranchSelection>>(() => {
         const initial: Record<number, BranchSelection> = {};
         for (const link of initialValues?.branchLinks ?? []) {
@@ -63,6 +75,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     const [errors, setErrors] = useState<UserFormErrors>({});
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [branchWarnings, setBranchWarnings] = useState<string[]>([]);
+    const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
     const [pending, startTransition] = useTransition();
     const t = useT();
     // only ticked branches count, so ticking one and unticking it again leaves the form clean
@@ -136,6 +149,16 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
         setErrors(validationErrors);
         if (!isUserFormValid(validationErrors)) return;
 
+        // deactivating locks the person out, so saving it asks first
+        if (mode === "edit" && canEditRoleAndStatus && savedActive && !isActive) {
+            setConfirmingDeactivate(true);
+            return;
+        }
+        save();
+    }
+
+    function save() {
+        setConfirmingDeactivate(false);
         startTransition(async () => {
             try {
                 if (mode === "create") {
@@ -159,10 +182,11 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
                 if (name !== initialValues?.name) patch.name = name;
                 if (phone !== initialValues?.phone) patch.phone = phone;
                 if (canEditRoleAndStatus && roleId !== initialValues?.roleId) patch.roleId = roleId ?? undefined;
-                if (canEditRoleAndStatus && isActive !== initialValues?.isActive) patch.isActive = isActive;
+                if (canEditRoleAndStatus && isActive !== savedActive) patch.isActive = isActive;
 
                 if (Object.keys(patch).length > 0) {
                     await updateUser(userId!, patch);
+                    setSavedActive(isActive);
                 }
 
                 const warnings = await applyBranchDiff(userId!);
@@ -314,6 +338,19 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
                     {mode === "create" ? t.users.createUser : t.setup.saveChanges}
                 </Button>
             </FormFooter>
+
+            <AlertDialog open={confirmingDeactivate} onOpenChange={setConfirmingDeactivate}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{t.users.deactivateTitle}</AlertDialogTitle>
+                        <AlertDialogDescription>{t.users.deactivateDescription(initialValues?.name ?? name)}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                        <AlertDialogAction disabled={!confirmingDeactivate} onClick={save}>{t.users.deactivate}</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </FormCard>
     );
 }

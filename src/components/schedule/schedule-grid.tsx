@@ -83,20 +83,31 @@ function useScheduleAction() {
     return { pending, error, run };
 }
 
-/** `tag` sits between the name and the remove button — the register a person works, when there is one to show. */
+/**
+ * `tag` sits between the name and the remove button — the register a person works, when there is one to show.
+ * Removing deletes the shift, so it asks first.
+ */
 function PersonChip({
     person,
-    label,
+    where,
     disabled,
     onRemove,
     tag,
 }: {
     person: SchedulePerson;
-    label: string;
+    where: string;
     disabled: boolean;
     onRemove: () => void;
     tag?: React.ReactNode;
 }) {
+    const t = useT();
+    const [confirming, setConfirming] = useState(false);
+
+    function remove() {
+        setConfirming(false);
+        onRemove();
+    }
+
     return (
         <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-card py-0.5 pe-0.5 ps-2 text-xs">
             {/* in a narrow day column the register wraps under the name, as on the read-only schedule */}
@@ -106,13 +117,28 @@ function PersonChip({
             </span>
             <button
                 type="button"
-                aria-label={label}
+                aria-label={t.schedule.removeFrom(person.name, where)}
                 disabled={disabled}
-                onClick={onRemove}
+                onClick={() => setConfirming(true)}
                 className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 [@media(pointer:coarse)]:size-8"
             >
                 <XIcon className="size-3" />
             </button>
+            <AlertDialog open={confirming} onOpenChange={setConfirming}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{t.schedule.removeTitle}</AlertDialogTitle>
+                        <AlertDialogDescription>{t.schedule.removeDescription(person.name, where)}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                        {/* closed means already confirmed: the popup outlives the click while it fades */}
+                        <AlertDialogAction variant="destructive" disabled={!confirming} onClick={remove}>
+                            {t.schedule.remove}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </span>
     );
 }
@@ -326,7 +352,7 @@ function RoleCellView({
                 <PersonChip
                     key={person.shiftId}
                     person={person}
-                    label={t.schedule.removeFrom(person.name, where)}
+                    where={where}
                     disabled={pending}
                     onRemove={() => run(() => deleteShift(person.shiftId))}
                     tag={
