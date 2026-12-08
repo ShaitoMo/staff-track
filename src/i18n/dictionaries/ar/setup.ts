@@ -1,4 +1,4 @@
-import { isolate } from "@/i18n/locales";
+import { isolate, plural } from "@/i18n/locales";
 import type {
     branches as enBranches,
     periods as enPeriods,
@@ -171,6 +171,7 @@ export const roles: typeof enRoles = {
     people: "الأشخاص",
     who: "من",
     noOneYet: "لا أحد بعد",
+    andMore: (n) => plural("ar", n, { one: "وشخص آخر", two: "وشخصان آخران", few: "و# أشخاص آخرين", other: "و# شخصًا آخر" }),
     errors: { name: "يجب أن يكون الاسم من 3 إلى 50 حرفًا." },
 };
 

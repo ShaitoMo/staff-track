@@ -4,7 +4,6 @@ import { SafeUser } from "@/types/user";
 export interface RoleMember {
     userId: number;
     name: string;
-    phone: string;
 }
 
 export interface RoleWithMembers {
@@ -20,7 +19,7 @@ export function buildRoleMembers(roles: Role[], users: SafeUser[]): RoleWithMemb
     for (const user of users) {
         if (!user.isActive) continue;
         const members = membersByRole.get(user.roleId) ?? [];
-        members.push({ userId: user.userId, name: user.name, phone: user.phone });
+        members.push({ userId: user.userId, name: user.name });
         membersByRole.set(user.roleId, members);
     }
 
