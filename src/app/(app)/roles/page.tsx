@@ -59,22 +59,17 @@ export default async function RolesPage({
     const branchName = branches.find((b) => b.branchId === branchId)?.name;
 
     return (
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-10">
             <h1 className="text-xl font-semibold">{t.roles.title}</h1>
 
-            <section aria-labelledby="roles-heading" className="flex flex-col gap-4">
-                <h2 id="roles-heading" className="text-lg font-semibold">{t.roles.roles}</h2>
-                {isOwner ? <RoleForm /> : null}
-                {isOwner ? null : (
-                    <p className="text-xs text-muted-foreground">{t.roles.onlyYourBranches}</p>
-                )}
-                <RoleList roles={buildRoleMembers(visibleRoles, users)} />
-            </section>
-
+            {/* The job here is setting how many of each role a period needs, so coverage leads and the roster follows as reference. */}
             <section aria-labelledby="coverage-heading" className="flex flex-col gap-4">
-                <h2 id="coverage-heading" className="text-lg font-semibold">
-                    {branchName ? t.roles.coverageFor(branchName) : t.roles.coverage}
-                </h2>
+                <div className="flex flex-col gap-1">
+                    <h2 id="coverage-heading" className="text-lg font-semibold">
+                        {branchName ? t.roles.coverageFor(branchName) : t.roles.coverage}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">{t.coverage.perPeriod}</p>
+                </div>
                 {branches.length === 0 ? (
                     <Empty>
                         <EmptyHeader>
@@ -96,6 +91,19 @@ export default async function RolesPage({
                         <CoverageSection branchId={branchId} roles={visibleRoles} />
                     </Suspense>
                 )}
+            </section>
+
+            <section aria-labelledby="roles-heading" className="flex flex-col gap-4 border-t border-border pt-8">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                    <div className="flex flex-col gap-1">
+                        <h2 id="roles-heading" className="text-lg font-semibold">{t.roles.roles}</h2>
+                        {isOwner ? null : (
+                            <p className="text-sm text-muted-foreground">{t.roles.onlyYourBranches}</p>
+                        )}
+                    </div>
+                    {isOwner ? <RoleForm /> : null}
+                </div>
+                <RoleList roles={buildRoleMembers(visibleRoles, users)} />
             </section>
         </div>
     );

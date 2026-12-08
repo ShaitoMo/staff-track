@@ -47,7 +47,6 @@ export async function CoverageSection({ branchId, roles }: { branchId: number; r
 
     return (
         <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">{t.coverage.perPeriod}</h3>
             <RequirementsGrid
                 branchId={branchId}
                 periods={sortedPeriods.map(({ periodId, name, defaultStart, defaultEnd }) => ({

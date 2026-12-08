@@ -46,7 +46,8 @@ export function RoleForm() {
     }
 
     return (
-        <form onSubmit={handleSubmit} noValidate className="flex max-w-lg flex-col gap-3">
+        // One row beside the Roles heading: adding a role is occasional, so it stays out of the list's way.
+        <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col gap-3 sm:w-auto sm:max-w-sm">
             {submitError ? (
                 <Alert variant="destructive">
                     <AlertCircleIcon />
@@ -61,6 +62,7 @@ export function RoleForm() {
                         value={name}
                         disabled={pending}
                         aria-invalid={!!errors.name || undefined}
+                        className="sm:w-56"
                         onChange={(event) => setName(event.target.value)}
                     />
                     <Button type="submit" disabled={pending} className="shrink-0">

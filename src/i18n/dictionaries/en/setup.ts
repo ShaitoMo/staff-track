@@ -1,4 +1,4 @@
-import { isolate } from "@/i18n/locales";
+import { isolate, plural } from "@/i18n/locales";
 import { common } from "./common";
 import { words } from "./words";
 
@@ -164,6 +164,7 @@ export const roles = {
     people: "People",
     who: "Who",
     noOneYet: "No one yet",
+    andMore: (n: number) => plural("en", n, { one: "and 1 more", other: "and # more" }),
     errors: { name: "Name must be 3 to 50 characters." },
 };
 
