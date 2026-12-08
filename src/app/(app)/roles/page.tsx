@@ -53,7 +53,9 @@ export default async function RolesPage({
     }
 
     const isOwner = session?.role === OWNER_ROLE;
-    const visibleRoles = isOwner ? roles : roles.filter((role) => role.name !== OWNER_ROLE);
+    // Managers never see the owner role; nobody staffs a period with owners, so coverage leaves it out for everyone.
+    const staffRoles = roles.filter((role) => role.name !== OWNER_ROLE);
+    const visibleRoles = isOwner ? roles : staffRoles;
 
     const branchId = await getSelectedBranchId(branch, branches);
     const branchName = branches.find((b) => b.branchId === branchId)?.name;
@@ -82,13 +84,13 @@ export default async function RolesPage({
                     <BranchStack branches={branches} basePath="/roles" query={{}} heading="h3">
                         {(b) => (
                             <Suspense key={b.branchId} fallback={loading(t)}>
-                                <CoverageSection branchId={b.branchId} roles={visibleRoles} />
+                                <CoverageSection branchId={b.branchId} roles={staffRoles} />
                             </Suspense>
                         )}
                     </BranchStack>
                 ) : (
                     <Suspense key={branchId} fallback={loading(t)}>
-                        <CoverageSection branchId={branchId} roles={visibleRoles} />
+                        <CoverageSection branchId={branchId} roles={staffRoles} />
                     </Suspense>
                 )}
             </section>
