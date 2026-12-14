@@ -7,6 +7,16 @@ import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layo
 import { useIsDirty } from "@/components/layout/unsaved-changes";
 import { NO_REFERENCE, TaskReferenceChoice, TaskReferencePicker } from "@/components/tasks/task-reference-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -64,6 +74,7 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
     const [reference, setReference] = useState<TaskReferenceChoice>(NO_REFERENCE);
     const [errors, setErrors] = useState<TaskFormErrors>({});
     const [submitError, setSubmitError] = useState<string | null>(null);
+    const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
     const [pending, startTransition] = useTransition();
     const t = useT();
     const dirty = useIsDirty({
@@ -130,6 +141,17 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
         setErrors(validationErrors);
         if (!isTaskFormValid(validationErrors)) return;
 
+        // turning a task off takes it away from staff, so saving it asks first, as the task list does
+        if (isEdit && initialValues?.active && !active) {
+            setConfirmingDeactivate(true);
+            return;
+        }
+        save();
+    }
+
+    function save() {
+        setConfirmingDeactivate(false);
+        const input = { title, description, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate, weekdays };
         startTransition(async () => {
             try {
                 if (isEdit) {
@@ -383,6 +405,19 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
                     {isEdit ? t.tasks.saveChanges : t.tasks.createTask}
                 </Button>
             </FormFooter>
+
+            <AlertDialog open={confirmingDeactivate} onOpenChange={setConfirmingDeactivate}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{t.tasks.deactivateTitle}</AlertDialogTitle>
+                        <AlertDialogDescription>{t.tasks.deactivateDescription(title)}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+                        <AlertDialogAction onClick={save}>{t.tasks.deactivate}</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </FormCard>
     );
 }
