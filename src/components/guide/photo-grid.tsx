@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PhotoImage } from "@/components/layout/photo-image";
+import { DiscardChangesDialog } from "@/components/layout/unsaved-changes";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/client";
 import { translateError } from "@/lib/error-messages";
@@ -21,7 +22,22 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
     const [openId, setOpenId] = useState<number | null>(null);
     const index = images.findIndex((image) => image.imageId === openId);
     const open = index === -1 ? null : images[index];
+    // the title draft lives here, beside the dialog, so closing it can ask first; the server trims, so the check does too
+    const [title, setTitle] = useState("");
+    const [confirmingClose, setConfirmingClose] = useState(false);
+    const titleDirty = open !== null && title.trim() !== (open.title ?? "");
     const t = useT();
+
+    function openPhoto(image: GuideImageView) {
+        setTitle(image.title ?? "");
+        setOpenId(image.imageId);
+    }
+
+    function handleOpenChange(isOpen: boolean) {
+        if (isOpen) return;
+        if (titleDirty) setConfirmingClose(true);
+        else setOpenId(null);
+    }
 
     return (
         <>
@@ -30,7 +46,7 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
                     <li key={image.imageId}>
                         <button
                             type="button"
-                            onClick={() => setOpenId(image.imageId)}
+                            onClick={() => openPhoto(image)}
                             className="group flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card text-start"
                             aria-label={t.guide.openPhoto(image.title)}
                         >
@@ -46,7 +62,7 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
                 ))}
             </ul>
 
-            <Dialog open={open !== null} onOpenChange={(isOpen) => !isOpen && setOpenId(null)}>
+            <Dialog open={open !== null} onOpenChange={handleOpenChange}>
                 <DialogContent className="sm:max-w-3xl">
                     {open !== null ? (
                         <PhotoDetail
@@ -55,9 +71,20 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
                             images={images}
                             position={index}
                             canEdit={canEdit}
+                            title={title}
+                            titleDirty={titleDirty}
+                            onTitleChange={setTitle}
                             onClose={() => setOpenId(null)}
                         />
                     ) : null}
+                    <DiscardChangesDialog
+                        open={confirmingClose}
+                        onKeepEditing={() => setConfirmingClose(false)}
+                        onDiscard={() => {
+                            setConfirmingClose(false);
+                            setOpenId(null);
+                        }}
+                    />
                 </DialogContent>
             </Dialog>
         </>
@@ -69,17 +96,22 @@ function PhotoDetail({
     images,
     position,
     canEdit,
+    title,
+    titleDirty,
+    onTitleChange,
     onClose,
 }: {
     image: GuideImageView;
     images: GuideImageView[];
     position: number;
     canEdit: boolean;
+    title: string;
+    titleDirty: boolean;
+    onTitleChange: (title: string) => void;
     onClose: () => void;
 }) {
     const router = useRouter();
     const fileRef = useRef<HTMLInputElement>(null);
-    const [title, setTitle] = useState(image.title ?? "");
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [pending, startTransition] = useTransition();
@@ -143,10 +175,10 @@ function PhotoDetail({
                                 maxLength={200}
                                 disabled={pending}
                                 placeholder={t.guide.titlePlaceholder}
-                                onChange={(event) => setTitle(event.target.value)}
+                                onChange={(event) => onTitleChange(event.target.value)}
                             />
                         </Field>
-                        <Button type="submit" variant="outline" disabled={pending || title === (image.title ?? "")}>
+                        <Button type="submit" variant="outline" disabled={pending || !titleDirty}>
                             {t.guide.saveTitle}
                         </Button>
                     </form>
