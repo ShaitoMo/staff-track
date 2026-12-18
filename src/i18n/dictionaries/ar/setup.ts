@@ -51,6 +51,8 @@ export const users: typeof enUsers = {
     password: words.password,
     access: "الصلاحيات",
     selectRole: words.selectRole,
+    createRoleFirst: "أنشئ دورًا أولًا",
+    createBranchFirst: "أنشئ فرعًا أولًا",
     machineIdAt: (branch) => `رقم الموظف في جهاز البصمة في ${isolate(branch)} (اختياري)`,
     machineIdPlaceholder: "رقم الموظف في جهاز البصمة (اختياري)",
     createUser: "إنشاء المستخدم",

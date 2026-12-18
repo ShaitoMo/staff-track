@@ -44,6 +44,9 @@ export const users = {
     password: words.password,
     access: "Access",
     selectRole: words.selectRole,
+    /** Under an empty role picker or branch list, as a link to where one is made. */
+    createRoleFirst: "Create a role first",
+    createBranchFirst: "Create a branch first",
     machineIdAt: (branch: string) => `Machine employee ID at ${isolate(branch)} (optional)`,
     machineIdPlaceholder: "Machine employee ID (optional)",
     createUser: "Create user",
