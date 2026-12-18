@@ -1,10 +1,12 @@
 import type { common as en } from "../en/common";
+import { words } from "./words";
 
 export const common: typeof en = {
     appName: "StaffTrack",
     appDescription: "الجداول والمهام والحضور والتغطية لفروع StaffTrack.",
     somethingWentWrong: "حدث خطأ ما.",
     loading: "جارٍ التحميل",
+    pageLoading: words.loading,
     close: "إغلاق",
     cancel: "إلغاء",
     save: "حفظ",

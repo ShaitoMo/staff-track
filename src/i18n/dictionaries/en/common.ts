@@ -1,8 +1,12 @@
+import { words } from "./words";
+
 export const common = {
     appName: "StaffTrack",
     appDescription: "Scheduling, tasks, attendance, and coverage for StaffTrack's branches.",
     somethingWentWrong: "Something went wrong.",
     loading: "Loading",
+    /** Beside the spinner while a page waits for the server. */
+    pageLoading: words.loading,
     close: "Close",
     cancel: "Cancel",
     save: "Save",
