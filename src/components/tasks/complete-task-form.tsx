@@ -8,11 +8,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/client";
+import { ApiError } from "@/lib/api-client";
 import { alreadyCompletedState, translateError } from "@/lib/error-messages";
 import { completeInstance } from "@/lib/api/task-instances";
 import { formatMachineTime } from "@/lib/attendance-rows";
 import { compressPhoto, UnreadablePhotoError } from "@/lib/compress-photo";
 import { MAX_PHOTO_BYTES } from "@/lib/photo-limits";
+import { TOUCH_HEIGHT } from "@/lib/touch";
 
 /**
  * Phone-first: take a photo, check the preview, mark the task done. The photo is the proof, so it is required.
@@ -26,6 +28,8 @@ export function CompleteTaskForm({ instanceId, taskLabel }: { instanceId: number
     const [file, setFile] = useState<Blob | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // deleted while this card was open: nothing left to do but refresh the card away
+    const [gone, setGone] = useState(false);
     // which picker's photo is being compressed: its button shows the spinner, and both stay disabled
     const [compressing, setCompressing] = useState<"camera" | "library" | null>(null);
     const [pending, startTransition] = useTransition();
@@ -105,9 +109,27 @@ export function CompleteTaskForm({ instanceId, taskLabel }: { instanceId: number
                         : t.errors.codes.INSTANCE_ALREADY_COMPLETED);
                     return;
                 }
+                if (caught instanceof ApiError && caught.code === "TASK_INSTANCE_NOT_FOUND") {
+                    setGone(true);
+                    return;
+                }
                 setError(translateError(caught, t.errors).formMessage);
             }
         });
+    }
+
+    if (gone) {
+        return (
+            <Alert className="mt-3">
+                <AlertCircleIcon />
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                    {t.tasks.noLongerOnList}
+                    <Button type="button" variant="outline" size="sm" className={TOUCH_HEIGHT} onClick={() => router.refresh()}>
+                        {t.tasks.refresh}
+                    </Button>
+                </AlertDescription>
+            </Alert>
+        );
     }
 
     return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type SubmitEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
 import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
@@ -18,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -284,6 +285,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
                             ))}
                         </SelectContent>
                     </Select>
+                    {roles.length === 0 ? <FieldDescription><Link href="/roles" className="font-medium text-primary underline-offset-4 hover:underline">{t.users.createRoleFirst}</Link></FieldDescription> : null}
                     <FieldError>{errors.roleId}</FieldError>
                 </Field>
 
@@ -302,6 +304,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
 
             {/* a branch's machine ID sits on its own row, beside it, once the branch is ticked */}
             <FormSection legend={t.users.branches} className="gap-y-3">
+                {branches.length === 0 ? <p className="text-sm"><Link href="/branches/new" className="font-medium text-primary underline-offset-4 hover:underline">{t.users.createBranchFirst}</Link></p> : null}
                 {branches.map((branch) => {
                     const selection = branchSelections[branch.branchId];
                     return (

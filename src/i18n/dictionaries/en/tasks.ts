@@ -88,6 +88,9 @@ export const tasks = {
         `“${isolate(title)}” will stop showing up for staff and no new instances will be created. Work already done, with its photos, is kept. You can activate it again at any time.`,
     // completing
     notAPhoto: "That file isn't a photo.",
+    /** The task was deleted while its card was open; Refresh drops the card. */
+    noLongerOnList: "This task is no longer on your list.",
+    refresh: "Refresh",
     unreadablePhoto: "Couldn't read that photo. Try taking it again with the camera.",
     photoTooBig: (mb: number) => `That photo is over ${mb} MB even after shrinking it. Try another one.`,
     yourPhoto: "Your photo",
