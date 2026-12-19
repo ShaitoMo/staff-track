@@ -4,6 +4,7 @@ import { useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
 import { DiscardChangesDialog } from "@/components/layout/unsaved-changes";
+import { useBackTrap } from "@/components/layout/use-back-trap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -45,6 +46,9 @@ export function FixPunchDialog({
     const where = `${isolate(name)}${t.common.listSeparator}${formatDay(shiftDate, locale)}`;
     const inputId = `fix-${attendanceId}`;
     const dirty = time !== "";
+
+    // Back closes the dialog, or asks first, rather than leaving the page
+    useBackTrap(open && !confirmingClose, () => handleOpenChange(false));
 
     function handleOpenChange(next: boolean) {
         if (pending) return;

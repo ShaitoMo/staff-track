@@ -44,13 +44,14 @@ describe('proxy — refreshing an expired session', () => {
         expect(location.searchParams.get('next')).toBe('/tasks?branch=2&week=2026-11-23')
     })
 
-    it('answers 503, not a logout, when the refresh fails for another reason', async () => {
+    it('says try again, not a logout, when the refresh fails for another reason', async () => {
         mockedRefresh.mockRejectedValue(new Error('connection reset'))
 
         const page = await proxy(expiredSession('/tasks'))
         const api = await proxy(expiredSession('/api/tasks'))
 
-        expect(page.status).toBe(503)
+        // a page gets the translated page with a Try again button, at its own URL so a reload retries it
+        expect(new URL(page.headers.get('x-middleware-rewrite')!).pathname).toBe('/session-unavailable')
         expect(api.status).toBe(503)
         expect(await api.json()).toMatchObject({ code: 'SESSION_REFRESH_UNAVAILABLE' })
         // the refresh cookie is left alone, so the next request can try again
