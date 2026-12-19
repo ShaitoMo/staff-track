@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarCogIcon, XIcon } from "lucide-react";
+import { useBackTrap } from "@/components/layout/use-back-trap";
 import { PeriodHours } from "@/components/schedule/period-hours";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -123,6 +124,9 @@ export function AutoFillButton({
             backToLimit();
         }
     }
+
+    // Back closes the dialog, or asks first, rather than leaving the page
+    useBackTrap(open && leaving === null, () => handleOpenChange(false));
 
     function handleOpenChange(next: boolean) {
         if (pending) return;

@@ -3,6 +3,7 @@
 import { useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon, UploadIcon } from "lucide-react";
+import { useBackTrap } from "@/components/layout/use-back-trap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -52,6 +53,9 @@ export function ImportAttendanceDialog({ branchId, quiet = false }: { branchId: 
     const [result, setResult] = useState<ImportAttendanceResult | null>(null);
     const [pending, startTransition] = useTransition();
     const t = useT();
+
+    // Back closes the dialog rather than leaving the page
+    useBackTrap(open, () => handleOpenChange(false));
 
     function handleOpenChange(next: boolean) {
         if (pending) return;

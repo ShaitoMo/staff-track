@@ -32,6 +32,10 @@ export const common: typeof en = {
         description: "تعذّر عرض هذه الصفحة. حاول مرة أخرى، أو اذهب إلى الصفحة الرئيسية.",
         retry: "إعادة المحاولة",
     },
+    sessionUnavailable: {
+        title: "تعذّر الوصول إلى الخادم",
+        description: "ما زلت مسجّل الدخول، لكن الخادم لا يستجيب الآن. حاول مرة أخرى بعد قليل.",
+    },
     pagination: {
         label: "الصفحات",
         previous: "السابق",

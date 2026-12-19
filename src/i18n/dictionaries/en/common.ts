@@ -36,6 +36,11 @@ export const common = {
         description: "This page couldn't be shown. Try again, or go to the start page.",
         retry: "Try again",
     },
+    /** The session couldn't be renewed because the server is down for a moment; logging in again isn't needed. */
+    sessionUnavailable: {
+        title: "Can't reach the server",
+        description: "You're still signed in, but the server isn't answering right now. Try again in a moment.",
+    },
     /** The Previous / Next pager under a long list. */
     pagination: {
         label: "Pages",

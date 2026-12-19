@@ -95,14 +95,16 @@ async function tryRefresh(request: NextRequest): Promise<string | null> {
     }
 }
 
-/** A temporary 503 that leaves both cookies alone, so the next request simply tries the refresh again. */
+/**
+ * Leaves both cookies alone, so the next request simply tries the refresh again. An API call gets a 503;
+ * a page gets /session-unavailable (translated, with a Try again button) under its own URL, so a reload
+ * retries it. Next drops a rewrite's status, so that page answers 200.
+ */
 function refreshUnavailable(request: NextRequest): NextResponse {
-    const message = 'Service temporarily unavailable, please try again'
-
     if (request.nextUrl.pathname.startsWith('/api/')) {
-        return errorResponse(503, 'SESSION_REFRESH_UNAVAILABLE', message)
+        return errorResponse(503, 'SESSION_REFRESH_UNAVAILABLE', 'Service temporarily unavailable, please try again')
     }
-    return new NextResponse(message, { status: 503 })
+    return NextResponse.rewrite(new URL('/session-unavailable', request.url))
 }
 
 export const config = {

@@ -14,6 +14,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useT } from "@/i18n/client";
 import { leavingHref } from "@/lib/leave-guard";
+import { useBackTrap } from "@/components/layout/use-back-trap";
+
+/** Asking about the browser's Back, rather than about a link's path. */
+const BACK = Symbol("back");
 
 /** True once the values differ from the ones the form started with. A page form mounts fresh on each visit, so its first render is the baseline. */
 export function useIsDirty(values: unknown): boolean {
@@ -54,12 +58,15 @@ export function DiscardChangesDialog({
 /**
  * Guards a page form while it is `dirty`. Closing or reloading the tab gets the browser's own leave
  * prompt; an in-app link (the sidebar, a breadcrumb) is held in the capture phase, before Next's
- * `Link` sees it, and asked about here. Rendered by `FormCard` when given `dirty`. The browser's Back button is not covered: the App Router
- * has no hook to cancel it.
+ * `Link` sees it, and asked about here. The browser's Back lands on an extra history entry
+ * (`useBackTrap`) and is asked about too. Rendered by `FormCard` when given `dirty`.
  */
 export function UnsavedChangesGuard({ dirty }: { dirty: boolean }) {
     const router = useRouter();
-    const [leavingTo, setLeavingTo] = useState<string | null>(null);
+    const [leavingTo, setLeavingTo] = useState<string | typeof BACK | null>(null);
+
+    // off while asking, so Discard's router.push doesn't stack on the extra entry, and a second Back just leaves
+    useBackTrap(dirty && leavingTo === null, () => setLeavingTo(BACK));
 
     useEffect(() => {
         if (!dirty) return;
@@ -98,6 +105,11 @@ export function UnsavedChangesGuard({ dirty }: { dirty: boolean }) {
             open={leavingTo !== null}
             onKeepEditing={() => setLeavingTo(null)}
             onDiscard={() => {
+                if (leavingTo === BACK) {
+                    // leavingTo stays set: clearing it would put the extra entry back while the Back is still under way
+                    window.history.back();
+                    return;
+                }
                 if (leavingTo !== null) router.push(leavingTo);
                 setLeavingTo(null);
             }}

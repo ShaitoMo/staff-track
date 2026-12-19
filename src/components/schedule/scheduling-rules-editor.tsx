@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon, XIcon } from "lucide-react";
 import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
@@ -70,14 +70,6 @@ export function SchedulingRulesEditor({
     const current = snapshot(pairs, limits);
     const dirty = current !== savedSnapshot;
 
-    // a reload or closed tab would lose edits that only live here; in-app links don't fire this
-    useEffect(() => {
-        if (!dirty) return;
-        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-        window.addEventListener("beforeunload", warn);
-        return () => window.removeEventListener("beforeunload", warn);
-    }, [dirty]);
-
     const nameOf = (userId: number) => people.find((person) => person.userId === userId)?.name ?? `#${userId}`;
     const active = people.filter((person) => person.isActive);
     // inactive people stay in the limits table only while they still have a limit to clear
@@ -126,7 +118,7 @@ export function SchedulingRulesEditor({
     }
 
     return (
-        <FormCard className="max-w-4xl" onSubmit={save}>
+        <FormCard className="max-w-4xl" onSubmit={save} dirty={dirty && !pending}>
             {(error || message) && (
                 <FormAlerts>
                     {error && (
