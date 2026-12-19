@@ -82,6 +82,7 @@ function user(overrides: { userId?: number; roleId?: number; isActive?: boolean 
         roleId: overrides.roleId ?? ROLE,
         isActive: overrides.isActive ?? true,
         createdAt: new Date('2026-01-01T00:00:00Z'),
+        roleIds: [overrides.roleId ?? ROLE],
     };
 }
 

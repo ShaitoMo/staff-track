@@ -23,7 +23,7 @@ export async function UserCards({ rows }: { rows: UserRow[] }) {
                                 {row.isActive ? t.setup.active : t.setup.inactive}
                             </Badge>
                         </div>
-                        <div className="text-sm capitalize"><bdi>{row.roleName}</bdi></div>
+                        <div className="text-sm capitalize"><bdi>{row.roleNames.join(t.common.listSeparator)}</bdi></div>
                         <div className="flex flex-wrap gap-1">
                             {row.branchChips.map((chip) => (
                                 <Badge key={chip} variant="secondary">{chip}</Badge>

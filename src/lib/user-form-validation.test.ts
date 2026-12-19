@@ -5,7 +5,7 @@ function input(overrides: Partial<UserFormInput> = {}): UserFormInput {
         name: 'Alice Manager',
         phone: '555-0100',
         password: 'password123',
-        roleId: 2,
+        roleIds: [2],
         ...overrides,
     };
 }
@@ -67,9 +67,9 @@ describe('validateUserForm', () => {
         expect(errors.password).toBeUndefined();
     });
 
-    it('requires a role', () => {
-        const errors = validateUserForm(input({ roleId: null }), { requirePassword: true });
-        expect(errors.roleId).toBeDefined();
+    it('requires at least one role', () => {
+        const errors = validateUserForm(input({ roleIds: [] }), { requirePassword: true });
+        expect(errors.roleIds).toBeDefined();
     });
 
     it('does not require any branch to be selected', () => {

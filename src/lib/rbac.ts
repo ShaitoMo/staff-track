@@ -134,7 +134,8 @@ export async function requireTaskInstanceAccess(user: AccessTokenPayload, instan
  * against its own requirement, and the request is refused if any of them fails.
  */
 export function requireUserUpdateAllowed(user: AccessTokenPayload, targetUserId: number, data: UpdateUserInput): void {
-    if (data.roleId !== undefined) {
+    // roles decide access, so only the owner changes them, and never their own
+    if (data.roleIds !== undefined) {
         requireRole(user, [OWNER_ROLE])
         if (user.userId === targetUserId) {
             throw new SelfRoleChangeError()

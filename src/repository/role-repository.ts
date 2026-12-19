@@ -9,6 +9,7 @@ export class RoleRepository {
                 roleId: true,
                 name: true,
             },
+            orderBy: { roleId: 'asc' },
         })
         return roles
     }
@@ -42,5 +43,11 @@ export class RoleRepository {
             },
         })
         return role
+    }
+    static async getRolesByIds(roleIds: number[]): Promise<Role[]> {
+        return db.role.findMany({
+            where: { roleId: { in: roleIds } },
+            select: { roleId: true, name: true },
+        })
     }
 }

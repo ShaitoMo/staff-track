@@ -7,10 +7,11 @@ import {
     requireRole,
     requireSelfOrRole,
     requireTaskInstanceAccess,
+    requireUserUpdateAllowed,
 } from '@/lib/rbac'
 import { InsufficientRoleError } from '@/exceptions/insufficient-role-error'
 import { BranchAccessDeniedError } from '@/exceptions/branch-access-denied-error'
-import { ForbiddenError } from '@/exceptions/forbidden-error'
+import { ForbiddenError, SelfRoleChangeError } from '@/exceptions/forbidden-error'
 import { AccessTokenPayload } from '@/types/auth'
 
 // the role-holder rule re-reads the caller; the real service would reach for Prisma
@@ -170,5 +171,19 @@ describe('requireGuideAccess', () => {
 
     it('lets a manager edit, and see hidden things, at their own branch', () => {
         expect(() => requireGuideAccess(user(), hidden, ThingNotFoundError, 'edit')).not.toThrow()
+    })
+})
+
+describe('requireUserUpdateAllowed — roles', () => {
+    it('lets the owner change someone else\'s roles', () => {
+        expect(() => requireUserUpdateAllowed(user({ role: OWNER_ROLE }), 9, { roleIds: [4] })).not.toThrow()
+    })
+
+    it('refuses a manager changing roles', () => {
+        expect(() => requireUserUpdateAllowed(user(), 9, { roleIds: [4] })).toThrow(InsufficientRoleError)
+    })
+
+    it('refuses the owner changing their own roles', () => {
+        expect(() => requireUserUpdateAllowed(user({ role: OWNER_ROLE, userId: 9 }), 9, { roleIds: [4] })).toThrow(SelfRoleChangeError)
     })
 })

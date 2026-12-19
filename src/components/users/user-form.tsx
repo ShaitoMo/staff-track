@@ -19,9 +19,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/client";
 import { ApiError } from "@/lib/api-client";
@@ -42,18 +41,23 @@ interface UserFormProps {
     initialValues?: {
         name: string;
         phone: string;
-        roleId: number;
+        roleIds: number[];
         isActive: boolean;
         branchLinks: BranchLinkInput[];
     };
 }
 
 /** Wire paths of the fields this form shows, onto its own error keys. */
-const USER_FIELDS = { name: "name", phone: "phone", password: "password", roleId: "roleId" } as const satisfies Record<string, keyof UserFormErrors>;
+const USER_FIELDS = { name: "name", phone: "phone", password: "password", roleIds: "roleIds" } as const satisfies Record<string, keyof UserFormErrors>;
 
 interface BranchSelection {
     selected: boolean;
     machineEmployeeId: string;
+}
+
+/** Same members, any order. */
+function sameIds(a: number[], b: number[]): boolean {
+    return a.length === b.length && a.every((id) => b.includes(id));
 }
 
 export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, initialValues }: UserFormProps) {
@@ -61,7 +65,8 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     const [name, setName] = useState(initialValues?.name ?? "");
     const [phone, setPhone] = useState(initialValues?.phone ?? "");
     const [password, setPassword] = useState("");
-    const [roleId, setRoleId] = useState<number | null>(initialValues?.roleId ?? null);
+    // every role ticked is equal; the server works out which one decides access
+    const [roleIds, setRoleIds] = useState<number[]>(initialValues?.roleIds ?? []);
     const [isActive, setIsActive] = useState(initialValues?.isActive ?? true);
     // what the server holds: a save can go through and still keep this form open when a branch link fails
     const [savedActive, setSavedActive] = useState(initialValues?.isActive ?? true);
@@ -79,11 +84,27 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
     const [pending, startTransition] = useTransition();
     const t = useT();
+    const selectedBranchCount = branches.filter((branch) => branchSelections[branch.branchId]?.selected).length;
     // only ticked branches count, so ticking one and unticking it again leaves the form clean
     const dirty = useIsDirty({
-        name, phone, password, roleId, isActive,
+        name, phone, password, isActive,
+        roles: [...roleIds].sort((a, b) => a - b),
         branches: Object.entries(branchSelections).filter(([, selection]) => selection.selected),
     });
+
+    function toggleRole(id: number, selected: boolean) {
+        setRoleIds((prev) => (selected ? [...prev, id] : prev.filter((ticked) => ticked !== id)));
+    }
+
+    function toggleAllBranches(selected: boolean) {
+        setBranchSelections((prev) => {
+            const next = { ...prev };
+            for (const branch of branches) {
+                next[branch.branchId] = { selected, machineEmployeeId: prev[branch.branchId]?.machineEmployeeId ?? "" };
+            }
+            return next;
+        });
+    }
 
     function toggleBranch(branchId: number, selected: boolean) {
         setBranchSelections((prev) => ({
@@ -143,7 +164,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
         setBranchWarnings([]);
 
         const validationErrors = validateUserForm(
-            { name, phone, password, roleId },
+            { name, phone, password, roleIds },
             { requirePassword: mode === "create" },
             t.users.errors,
         );
@@ -163,7 +184,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
         startTransition(async () => {
             try {
                 if (mode === "create") {
-                    const created = await createUser({ name, phone, password, roleId: roleId! });
+                    const created = await createUser({ name, phone, password, roleIds });
                     const warnings = await applyBranchDiff(created.userId);
                     if (warnings.length > 0) {
                         // The user now exists, so staying on the create form would make a retry
@@ -182,7 +203,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
                 const patch: UpdateUserInput = {};
                 if (name !== initialValues?.name) patch.name = name;
                 if (phone !== initialValues?.phone) patch.phone = phone;
-                if (canEditRoleAndStatus && roleId !== initialValues?.roleId) patch.roleId = roleId ?? undefined;
+                if (canEditRoleAndStatus && !sameIds(roleIds, initialValues?.roleIds ?? [])) patch.roleIds = roleIds;
                 if (canEditRoleAndStatus && isActive !== savedActive) patch.isActive = isActive;
 
                 if (Object.keys(patch).length > 0) {
@@ -262,32 +283,27 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
             </FormSection>
 
             <FormSection legend={t.users.access} className="sm:grid-cols-2 lg:grid-cols-3">
-                <Field data-invalid={!!errors.roleId || undefined}>
-                    <FieldLabel htmlFor="role">{t.users.role}</FieldLabel>
-                    <Select
-                        value={roleId !== null ? String(roleId) : ""}
-                        onValueChange={(value) => setRoleId(Number(value))}
-                        disabled={pending || (mode === "edit" && !canEditRoleAndStatus)}
-                    >
-                        <SelectTrigger id="role" className="w-full">
-                            <SelectValue placeholder={t.users.selectRole}>
-                                {(value: string) => {
-                                    const name = roles.find((role) => String(role.roleId) === value)?.name;
-                                    return name !== undefined ? <bdi className="capitalize">{name}</bdi> : t.users.selectRole;
-                                }}
-                            </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                            {roles.map((role) => (
-                                <SelectItem key={role.roleId} value={String(role.roleId)} className="capitalize">
+                <FieldSet data-invalid={!!errors.roleIds || undefined} className="col-span-full">
+                    <FieldLegend variant="label">{t.users.roles}</FieldLegend>
+                    <FieldDescription>{t.users.rolesHint}</FieldDescription>
+                    <div className="flex flex-wrap gap-x-4 gap-y-2">
+                        {roles.map((role) => (
+                            <Field key={role.roleId} orientation="horizontal" className="w-auto">
+                                <Checkbox
+                                    id={`role-${role.roleId}`}
+                                    checked={roleIds.includes(role.roleId)}
+                                    disabled={pending || (mode === "edit" && !canEditRoleAndStatus)}
+                                    onCheckedChange={(checked) => toggleRole(role.roleId, checked === true)}
+                                />
+                                <FieldLabel htmlFor={`role-${role.roleId}`} className="font-normal capitalize">
                                     <bdi>{role.name}</bdi>
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                                </FieldLabel>
+                            </Field>
+                        ))}
+                    </div>
                     {roles.length === 0 ? <FieldDescription><Link href="/roles" className="font-medium text-primary underline-offset-4 hover:underline">{t.users.createRoleFirst}</Link></FieldDescription> : null}
-                    <FieldError>{errors.roleId}</FieldError>
-                </Field>
+                    <FieldError>{errors.roleIds}</FieldError>
+                </FieldSet>
 
                 {mode === "edit" && (
                     <Field orientation="horizontal" className="col-span-full">
@@ -305,6 +321,19 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
             {/* a branch's machine ID sits on its own row, beside it, once the branch is ticked */}
             <FormSection legend={t.users.branches} className="gap-y-3">
                 {branches.length === 0 ? <p className="text-sm"><Link href="/branches/new" className="font-medium text-primary underline-offset-4 hover:underline">{t.users.createBranchFirst}</Link></p> : null}
+                {/* ticks or clears every branch at once; shows a dash when only some are ticked */}
+                {branches.length > 1 && (
+                    <Field orientation="horizontal" className="min-h-8 border-b border-border pb-3">
+                        <Checkbox
+                            id="branch-all"
+                            checked={selectedBranchCount === branches.length}
+                            indeterminate={selectedBranchCount > 0 && selectedBranchCount < branches.length}
+                            disabled={pending}
+                            onCheckedChange={(checked) => toggleAllBranches(checked === true)}
+                        />
+                        <FieldLabel htmlFor="branch-all">{t.common.allBranches}</FieldLabel>
+                    </Field>
+                )}
                 {branches.map((branch) => {
                     const selection = branchSelections[branch.branchId];
                     return (

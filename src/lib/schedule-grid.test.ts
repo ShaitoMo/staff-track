@@ -28,7 +28,7 @@ const morning = period(10, 'Morning');
 const evening = period(11, 'Evening');
 
 function user(userId: number, name: string, roleId: number, isActive = true): SafeUser {
-    return { userId, name, roleId, isActive, phone: String(userId), createdAt: new Date(0) };
+    return { userId, name, roleId, isActive, phone: String(userId), createdAt: new Date(0), roleIds: [roleId] };
 }
 
 const ali = user(1, 'Ali', cashier.roleId);

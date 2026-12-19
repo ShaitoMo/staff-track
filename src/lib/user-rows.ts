@@ -8,7 +8,8 @@ export interface UserRow {
     userId: number;
     name: string;
     phone: string;
-    roleName: string;
+    /** Every role held, all alike, in role-id order. */
+    roleNames: string[];
     isActive: boolean;
     branchChips: string[];
 }
@@ -29,17 +30,17 @@ export function buildUserRows(
     const branchNameById = new Map(branches.map((branch) => [branch.branchId, branch.name]));
 
     const rows = users.map((user): UserRow => {
-        const roleName = roleNameById.get(user.roleId) ?? `#${user.roleId}`;
+        const roleNames = user.roleIds.map((roleId) => roleNameById.get(roleId) ?? `#${roleId}`);
         const links = userBranches.filter((link) => link.userId === user.userId);
         const branchChips = links.length > 0
             ? links.map((link) => branchNameById.get(link.branchId) ?? `#${link.branchId}`)
-            : [roleName === OWNER_ROLE ? chips.allBranches : chips.noBranch];
+            : [roleNames.includes(OWNER_ROLE) ? chips.allBranches : chips.noBranch];
 
         return {
             userId: user.userId,
             name: user.name,
             phone: user.phone,
-            roleName,
+            roleNames,
             isActive: user.isActive,
             branchChips,
         };

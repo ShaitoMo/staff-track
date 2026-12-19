@@ -51,6 +51,7 @@ model Role {
   name   String @unique @db.VarChar
 
   users        User[]
+  holders      UserRole[] // everyone who works this role
   tasks        Task[] // tasks targeting this whole role (assigned_role_id)
   coverageReqs CoverageRequirement[]
 
@@ -62,6 +63,9 @@ model User {
   name         String   @db.VarChar
   phone        String   @unique @db.VarChar
   passwordHash String   @map("password_hash") @db.VarChar
+  /// Derived, never set directly: the server keeps it at the role that decides access (owner, then
+  /// manager, then the lowest role id) among user_roles. Kept only until the schedule, coverage and
+  /// tasks read user_roles; drop it then.
   roleId       Int      @map("role_id")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -71,6 +75,7 @@ model User {
   role Role @relation(fields: [roleId], references: [roleId])
 
   // back-relations
+  roles                  UserRole[]
   branchLinks            UserBranch[]
   shifts                 Shift[]        @relation("ShiftWorker")
   shiftsCreated          Shift[]        @relation("ShiftCreator")
@@ -106,6 +111,19 @@ model Branch {
   periodLimits SchedulePeriodLimit[]
 
   @@map("branches")
+}
+
+// Every role a person works, all equal: a cashier can be a cleaner and a stocker too. Access comes from
+// the strongest one held (owner, then manager, otherwise staff).
+model UserRole {
+  userId Int @map("user_id")
+  roleId Int @map("role_id")
+
+  user User @relation(fields: [userId], references: [userId])
+  role Role @relation(fields: [roleId], references: [roleId])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
 }
 
 // many-to-many: which branches a person may work at / a manager can see.

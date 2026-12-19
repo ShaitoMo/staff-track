@@ -1,6 +1,9 @@
 import bcrypt from "bcrypt";
 import { User, SafeUser, UpdateUserInput } from "@/types/user";
 import { UserRepository } from "@/repository/user-repository";
+import { RoleRepository } from "@/repository/role-repository";
+import { InvalidRoleError } from "@/exceptions/invalid-role-error";
+import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { IncorrectPasswordError } from "@/exceptions/incorrect-password-error";
 import { UserNotFoundError } from "@/exceptions/user-not-found-error";
 
@@ -13,9 +16,27 @@ export class UserService {
             name: data.name,
             phone: data.phone,
             passwordHash,
-            roleId: data.roleId,
+            ...await UserService.resolveRoles(data.roleIds),
         });
         return user;
+    }
+    /**
+     * The roles to save, once each and in id order, plus the one that decides access: owner if held,
+     * then manager, then the one they already had while it's still held (so adding a role takes
+     * nothing away from what reads it), otherwise the lowest role id. Any role that doesn't exist
+     * refuses the lot.
+     */
+    private static async resolveRoles(roleIds: number[], currentRoleId?: number): Promise<{ roleIds: number[], roleId: number }> {
+        const unique = [...new Set(roleIds)].sort((a, b) => a - b);
+        const roles = await RoleRepository.getRolesByIds(unique);
+        if (roles.length !== unique.length) {
+            throw new InvalidRoleError();
+        }
+
+        const access = roles.find((role) => role.name === OWNER_ROLE)
+            ?? roles.find((role) => role.name === MANAGER_ROLE);
+        const kept = currentRoleId !== undefined && unique.includes(currentRoleId) ? currentRoleId : undefined;
+        return { roleIds: unique, roleId: access?.roleId ?? kept ?? unique[0] };
     }
     static async getAllUsers(branchIds?: number[]): Promise<SafeUser[]> {
         return UserRepository.getAllUsers(branchIds);
@@ -28,7 +49,14 @@ export class UserService {
         return UserRepository.getUserById(userId);
     }
     static async updateUser(userId: number, data: UpdateUserInput): Promise<SafeUser> {
-        return UserRepository.updateUser(userId, data);
+        if (data.roleIds === undefined) {
+            return UserRepository.updateUser(userId, data);
+        }
+        const existing = await UserRepository.getUserById(userId);
+        if (!existing) {
+            throw new UserNotFoundError();
+        }
+        return UserRepository.updateUser(userId, { ...data, ...await UserService.resolveRoles(data.roleIds, existing.roleId) });
     }
     /** Reset password: an owner or manager sets it for someone else, no current password needed. */
     static async resetPassword(userId: number, password: string): Promise<void> {
