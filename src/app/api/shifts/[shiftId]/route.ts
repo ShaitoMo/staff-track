@@ -54,10 +54,11 @@ export async function PATCH(
     }
 
     // named one by one, which is also what keeps created_by out of an edit
-    const { user_id, branch_id, register_id, shift_date, start_time, end_time } = body;
+    const { user_id, role_id, branch_id, register_id, shift_date, start_time, end_time } = body;
 
     const validationResult = UpdateShiftSchema.safeParse({
         user_id,
+        role_id,
         branch_id,
         register_id,
         shift_date,
