@@ -33,7 +33,8 @@ class Slot(CamelModel):
 
 class Employee(CamelModel):
     user_id: int
-    role_id: int
+    # every role they hold; they can fill a slot of any of them
+    role_ids: list[int] = Field(min_length=1)
     # shifts they already hold this week, at any branch; counts toward the cap and fairness
     existing_shifts: int = Field(default=0, ge=0)
     # slots this person may not take: a day they're already booked anywhere, a period they don't work
@@ -72,7 +73,7 @@ def solve(request: SolveRequest) -> SolveResponse:
     slots = sorted(request.slots, key=lambda slot: slot.slot_id)
     employees = sorted(request.employees, key=lambda employee: employee.user_id)
 
-    # a variable per (person, slot) only where the role matches and the slot isn't blocked, indexed
+    # a variable per (person, slot) only where they hold the slot's role and it isn't blocked, indexed
     # every way the constraints need as it's made. Employees outer, so each slot's list stays in
     # user_id order.
     by_slot: dict[int, list[tuple[int, cp_model.IntVar]]] = defaultdict(list)
@@ -81,8 +82,9 @@ def solve(request: SolveRequest) -> SolveResponse:
     by_shift: dict[tuple[int, date, int], list[cp_model.IntVar]] = defaultdict(list)
     for employee in employees:
         blocked = set(employee.blocked_slot_ids)
+        roles = set(employee.role_ids)
         for slot in slots:
-            if employee.role_id == slot.role_id and slot.slot_id not in blocked:
+            if slot.role_id in roles and slot.slot_id not in blocked:
                 var = model.new_bool_var(f"x_{employee.user_id}_{slot.slot_id}")
                 by_slot[slot.slot_id].append((employee.user_id, var))
                 by_user[employee.user_id].append(var)
@@ -115,9 +117,11 @@ def solve(request: SolveRequest) -> SolveResponse:
         new_shifts = sum(by_user[employee.user_id])
         model.add(new_shifts <= max(0, request.max_shifts_per_week - employee.existing_shifts))
         load[employee.user_id] = employee.existing_shifts + new_shifts
-        by_role[employee.role_id].append(employee.user_id)
+        for role_id in set(employee.role_ids):
+            by_role[role_id].append(employee.user_id)
 
-    # fairness: within each role, keep everyone's week (existing + new) close together. No load can
+    # fairness: within each role, keep everyone's week (existing + new) close together; someone with
+    # several roles counts in each, with their whole week. No load can
     # pass the biggest existing count plus a full week, so that bounds high/low and every spread.
     max_load = max((employee.existing_shifts for employee in employees), default=0) + MAX_SHIFTS_PER_WEEK
     spreads = []

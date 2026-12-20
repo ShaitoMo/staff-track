@@ -14,8 +14,8 @@ export type User = z.infer<typeof UserValidateSchema>
 export type CreateUserInput = Omit<User, 'password'> & { passwordHash: string, roleId: number }
 
 /**
- * `roleId` is read-only and on its way out: the role that decides access, kept until the schedule,
- * coverage and tasks read `roleIds`.
+ * `roleId` is read-only and on its way out: the role that decides access (owner, manager or staff).
+ * Everything about the work someone can do reads `roleIds`.
  */
 export type SafeUser = Omit<CreateUserInput, 'passwordHash'> & { userId: number, isActive: boolean, createdAt: Date }
 

@@ -304,7 +304,7 @@ describe('getTaskInstances — resolving the user_id filter', () => {
 
         expect(getTaskInstances).toHaveBeenCalledWith(
             expect.objectContaining({
-                assignedToUser: { userId: ASSIGNEE, roleId: ROLE, branchIds: [] },
+                assignedToUser: { userId: ASSIGNEE, roleIds: [ROLE], branchIds: [] },
             }),
         );
     });
@@ -330,7 +330,7 @@ describe('getTaskInstancesForUser — a worker attached to no branch', () => {
         // only the role-targeted arm (branchId: { in: [] }) goes empty.
         expect(getTaskInstances).toHaveBeenCalledWith(
             expect.objectContaining({
-                assignedToUser: { userId: ASSIGNEE, roleId: ROLE, branchIds: [] },
+                assignedToUser: { userId: ASSIGNEE, roleIds: [ROLE], branchIds: [] },
             }),
         );
     });

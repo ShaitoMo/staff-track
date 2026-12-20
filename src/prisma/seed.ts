@@ -396,6 +396,7 @@ async function main() {
   await prisma.shift.createMany({
     data: planned.map((shift) => ({
       userId: shift.person.userId,
+      roleId: roleId(shift.person.role),
       branchId: branchId[shift.branch],
       registerId: shift.registerId,
       periodId: shift.periodId,

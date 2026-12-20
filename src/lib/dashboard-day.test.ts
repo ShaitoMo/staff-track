@@ -3,12 +3,15 @@ import { BranchScheduleShift, BranchScheduleView } from '@/types/shift';
 
 let nextId = 1;
 
+/** The person holds just the shift's role unless `user_role_names` says otherwise. */
 function shift(overrides: Partial<BranchScheduleShift>): BranchScheduleShift {
+    const roleName = overrides.role_name ?? 'cashier';
     return {
         shift_id: nextId++,
         user_id: 1,
         user_name: 'Bob',
-        role_name: 'cashier',
+        role_name: roleName,
+        user_role_names: [roleName],
         shift_date: '2026-09-30',
         start_time: '08:00',
         end_time: '16:00',
@@ -72,6 +75,17 @@ describe('branchDay', () => {
         );
 
         expect(day.periods.map((period) => period.managers)).toEqual([['Alice'], []]);
+    });
+
+    it('counts a manager working a shift as another role as the period’s manager', () => {
+        const day = branchDay(
+            schedule([shift({ user_id: 2, user_name: 'Ziad', role_name: 'cashier', user_role_names: ['cashier', 'manager'] })]),
+            '2026-09-30',
+            [],
+            roles,
+        );
+
+        expect(day.periods[0].managers).toEqual(['Ziad']);
     });
 
     it('keeps a required period nobody works, with only the roles still short that day', () => {

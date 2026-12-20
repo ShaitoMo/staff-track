@@ -63,7 +63,7 @@ export class ScheduleBuilderService {
             }))
         const openRoles = new Set(slots.map((slot) => slot.roleId))
         // no open slot means no open role, so this also covers a fully staffed week
-        const staff = users.filter((user) => user.isActive && openRoles.has(user.roleId))
+        const staff = users.filter((user) => user.isActive && user.roleIds.some((roleId) => openRoles.has(roleId)))
         const employees = staff.length === 0
             ? []
             : await ScheduleBuilderService.loadEmployees(data.branchId, ScheduleBuilderService.weekOf(data.weekStart), staff, rules)
@@ -77,7 +77,7 @@ export class ScheduleBuilderService {
                 slots,
                 employees: employees.map((employee) => ({
                     userId: employee.userId,
-                    roleId: employee.roleId,
+                    roleIds: employee.roleIds,
                     existingShifts: employee.existingShifts,
                     blockedSlotIds: blockedSlotIds(employee, slots),
                 })),
@@ -109,7 +109,7 @@ export class ScheduleBuilderService {
     /**
      * Writes the kept proposal as shifts in the period's current hours, no register. The proposal
      * came back from the browser, so every row is re-checked: the person is still active at the
-     * branch in the role the slot was for, the period is on and offered here, the day is in the
+     * branch and holds the role the slot was for, the period is on and offered here, the day is in the
      * week and not over, the slot still needs someone (counted when approve starts, so a slot filled
      * by hand or by an earlier approval since the proposal isn't overfilled), and — against what's booked by then, inside copy-week's lock — the same rules the
      * proposal followed (`blockReason`): one shift a day, the scheduling rules, the weekly cap.
@@ -127,11 +127,11 @@ export class ScheduleBuilderService {
         ])
 
         const active = users.filter((user) => user.isActive)
-        const roleOf = new Map(active.map((user) => [user.userId, user.roleId]))
+        const rolesOf = new Map(active.map((user) => [user.userId, user.roleIds]))
         const hours = new Map(periods.map((period) => [period.periodId, period]))
         const earliest = Math.max(from.getTime(), ScheduleBuilderService.today().getTime())
         const valid = data.shifts.filter((shift) =>
-            roleOf.get(shift.userId) === shift.roleId
+            rolesOf.get(shift.userId)?.includes(shift.roleId)
             && hours.has(shift.periodId)
             && shift.shiftDate.getTime() >= earliest
             && shift.shiftDate.getTime() <= to.getTime())
@@ -178,7 +178,7 @@ export class ScheduleBuilderService {
     private static async loadEmployees(
         branchId: number,
         week: { from: Date; to: Date },
-        staff: { userId: number; name: string; roleId: number }[],
+        staff: { userId: number; name: string; roleIds: number[] }[],
         rules: ScheduleRules,
     ): Promise<ProposalEmployee[]> {
         const staffIds = staff.map((user) => user.userId)
@@ -225,6 +225,7 @@ export class ScheduleBuilderService {
             kept.push({ userId: shift.userId, roleId: shift.roleId, ...cell })
             rows.push({
                 userId: shift.userId,
+                roleId: shift.roleId,
                 branchId: data.branchId,
                 registerId: null,
                 periodId: shift.periodId,
@@ -243,18 +244,18 @@ export class ScheduleBuilderService {
      * with their scheduling rules (`restrictions` has an entry for everyone in `staff`).
      */
     private static toEmployees(
-        staff: { userId: number; name: string; roleId: number }[],
+        staff: { userId: number; name: string; roleIds: number[] }[],
         weekShifts: ShiftView[],
         restrictions: Map<number, ScheduleRestriction>,
     ): ProposalEmployee[] {
         return staff
-            .map(({ userId, name, roleId }) => {
+            .map(({ userId, name, roleIds }) => {
                 const mine = weekShifts.filter((shift) => shift.user_id === userId)
 
                 return {
                     userId,
                     name,
-                    roleId,
+                    roleIds,
                     busyDates: [...new Set(mine.map((shift) => shift.shift_date))].toSorted(),
                     existingShifts: mine.length,
                     ...(restrictions.get(userId) as ScheduleRestriction),

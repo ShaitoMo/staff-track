@@ -122,19 +122,19 @@ describe('requireTaskInstanceAccess', () => {
     })
 
     it('lets an active holder of the targeted role through at a branch they work at', async () => {
-        mockedGetUserById.mockResolvedValue({ userId: 7, roleId: 3, isActive: true })
+        mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [3], isActive: true })
 
         await expect(requireTaskInstanceAccess(staff(), instance({ roleId: 3 }))).resolves.toBeUndefined()
     })
 
     it('blocks a user holding a different role', async () => {
-        mockedGetUserById.mockResolvedValue({ userId: 7, roleId: 4, isActive: true })
+        mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [4], isActive: true })
 
         await expect(requireTaskInstanceAccess(staff(), instance({ roleId: 3 }))).rejects.toThrow(ForbiddenError)
     })
 
     it('blocks a deactivated user who holds the role', async () => {
-        mockedGetUserById.mockResolvedValue({ userId: 7, roleId: 3, isActive: false })
+        mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [3], isActive: false })
 
         await expect(requireTaskInstanceAccess(staff(), instance({ roleId: 3 }))).rejects.toThrow(ForbiddenError)
     })

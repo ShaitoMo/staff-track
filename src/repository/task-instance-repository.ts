@@ -8,11 +8,11 @@ import { offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } fr
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
  * so 'this user's instances' is the union of both: tasks addressed to them personally, plus
- * tasks addressed to their role at a branch they actually work at.
+ * tasks addressed to any role they hold at a branch they actually work at.
  */
 export interface AssignedToUserFilter {
     userId: number;
-    roleId: number;
+    roleIds: number[];
     branchIds: number[];
 }
 
@@ -263,7 +263,7 @@ export class TaskInstanceRepository {
         if (assignedToUser) {
             task.OR = [
                 { assignedTo: assignedToUser.userId },
-                { assignedRoleId: assignedToUser.roleId, branchId: { in: assignedToUser.branchIds } },
+                { assignedRoleId: { in: assignedToUser.roleIds }, branchId: { in: assignedToUser.branchIds } },
             ];
         }
 

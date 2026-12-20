@@ -22,9 +22,9 @@ export class UserService {
     }
     /**
      * The roles to save, once each and in id order, plus the one that decides access: owner if held,
-     * then manager, then the one they already had while it's still held (so adding a role takes
-     * nothing away from what reads it), otherwise the lowest role id. Any role that doesn't exist
-     * refuses the lot.
+     * then manager, then the one they already had while it's still held, otherwise the lowest role
+     * id. It only decides access: shifts, coverage and tasks read every role held. Any role that
+     * doesn't exist refuses the lot.
      */
     private static async resolveRoles(roleIds: number[], currentRoleId?: number): Promise<{ roleIds: number[], roleId: number }> {
         const unique = [...new Set(roleIds)].sort((a, b) => a - b);

@@ -4,6 +4,8 @@ import type { CopyWeekResult } from "@/types/shift";
 /** Times come from the period, so the schedule never sends its own. */
 export interface ScheduleShiftInput {
     user_id: number;
+    /** the grid row's role, which the shift is worked as */
+    role_id: number;
     branch_id: number;
     period_id: number;
     shift_date: string;

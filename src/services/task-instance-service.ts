@@ -92,7 +92,7 @@ export class TaskInstanceService {
 
         return {
             userId: user.userId,
-            roleId: user.roleId,
+            roleIds: user.roleIds,
             branchIds: branchLinks.map((link) => link.branchId),
         };
     }
@@ -224,7 +224,7 @@ export class TaskInstanceService {
 
         const user = await UserRepository.getUserById(completedBy);
 
-        if (!user || !user.isActive || user.roleId !== assignedRoleId) {
+        if (!user || !user.isActive || assignedRoleId === null || !user.roleIds.includes(assignedRoleId)) {
             throw new NotAssignedToTaskError();
         }
 

@@ -10,6 +10,7 @@ function shift(shiftId: number, userId: number, name: string, date: string, peri
         user_id: userId,
         user_name: name,
         role_name: 'cashier',
+        user_role_names: ['cashier'],
         shift_date: date,
         start_time: startTime,
         end_time: '16:00',

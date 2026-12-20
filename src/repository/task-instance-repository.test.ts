@@ -28,7 +28,7 @@ describe('buildWhere — cancellation', () => {
             { branchId: 1 },
             { status: TaskStatus.completed },
             { dueDate: new Date('2026-08-13T00:00:00Z') },
-            { assignedToUser: { userId: 7, roleId: 2, branchIds: [1] } },
+            { assignedToUser: { userId: 7, roleIds: [2], branchIds: [1] } },
         ];
 
         for (const filter of filters) {
@@ -44,13 +44,13 @@ describe('buildWhere — cancellation', () => {
     });
 
     it('does not collide with the assignment OR, which lives on the task relation', () => {
-        const where = buildWhere({ assignedToUser: { userId: 7, roleId: 2, branchIds: [1, 4] } });
+        const where = buildWhere({ assignedToUser: { userId: 7, roleIds: [2], branchIds: [1, 4] } });
 
         // two separate ORs, ANDed by Prisma: one over the instance, one inside the relation filter
         expect(where.OR).toEqual(CANCELLATION_OR);
         expect((where.task as Prisma.TaskWhereInput).OR).toEqual([
             { assignedTo: 7 },
-            { assignedRoleId: 2, branchId: { in: [1, 4] } },
+            { assignedRoleId: { in: [2] }, branchId: { in: [1, 4] } },
         ]);
     });
 });
@@ -92,29 +92,29 @@ describe('buildWhere — filters', () => {
     });
 
     it('reads a role assignment as role-plus-branch, never role alone', () => {
-        const where = buildWhere({ assignedToUser: { userId: 7, roleId: 2, branchIds: [1, 4] } });
+        const where = buildWhere({ assignedToUser: { userId: 7, roleIds: [2], branchIds: [1, 4] } });
         const [, roleArm] = (where.task as Prisma.TaskWhereInput).OR as Prisma.TaskWhereInput[];
 
         // a role-targeted task only reaches people who work at that task's branch
-        expect(roleArm).toEqual({ assignedRoleId: 2, branchId: { in: [1, 4] } });
+        expect(roleArm).toEqual({ assignedRoleId: { in: [2] }, branchId: { in: [1, 4] } });
     });
 
     it('gives a user attached to no branch an empty branch list rather than an open one', () => {
-        const where = buildWhere({ assignedToUser: { userId: 7, roleId: 2, branchIds: [] } });
+        const where = buildWhere({ assignedToUser: { userId: 7, roleIds: [2], branchIds: [] } });
         const [, roleArm] = (where.task as Prisma.TaskWhereInput).OR as Prisma.TaskWhereInput[];
 
-        expect(roleArm).toEqual({ assignedRoleId: 2, branchId: { in: [] } });
+        expect(roleArm).toEqual({ assignedRoleId: { in: [2] }, branchId: { in: [] } });
     });
 
     it('combines a branch scope and an assignment scope under one task filter', () => {
         const where = buildWhere({
             branchId: 3,
-            assignedToUser: { userId: 7, roleId: 2, branchIds: [3] },
+            assignedToUser: { userId: 7, roleIds: [2], branchIds: [3] },
         });
 
         expect(where.task).toEqual({
             branchId: 3,
-            OR: [{ assignedTo: 7 }, { assignedRoleId: 2, branchId: { in: [3] } }],
+            OR: [{ assignedTo: 7 }, { assignedRoleId: { in: [2] }, branchId: { in: [3] } }],
         });
     });
 });

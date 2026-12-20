@@ -133,7 +133,7 @@ export async function ScheduleSection({
     const week = indexWeek(shifts, users, registers);
     const staff = toStaff(users);
     // editing gives every role the branch has people for a row, so there is always somewhere to add them
-    const roleRows = buildRoleRows(shifts, week, roles, sortedPeriods, requirements, weekStart, editing ? staff.map((member) => member.roleId) : []);
+    const roleRows = buildRoleRows(shifts, week, roles, sortedPeriods, requirements, weekStart, editing ? staff.flatMap((member) => member.roleIds) : []);
     const openRegisterRows = buildOpenRegisterRows(week, registers, sortedPeriods, weekStart);
     const otherShifts = toOtherShifts(shifts, week, sortedPeriods);
     const summary = summarizeWeek(roleRows);
@@ -234,7 +234,7 @@ export async function ScheduleSection({
                     periods={sortedPeriods}
                     openRegisterRows={openRegisterRows}
                     hasRegisters={registers.length > 0}
-                    registerRoleIds={rolesOnRegisters(shifts, week)}
+                    registerRoleIds={rolesOnRegisters(shifts)}
                     staff={staff}
                     slots={slotsForClient(week)}
                 />

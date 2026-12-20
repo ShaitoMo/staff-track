@@ -96,7 +96,8 @@ export interface TaskInstanceAccessSubject {
 /**
  * Throws unless the caller may access a task instance: owner (any branch), a manager of its
  * branch, or a staff member who is its named assignee, who completed it, or — for a task aimed at
- * a whole role, which has no named assignee — an active holder of that role at the branch.
+ * a whole role, which has no named assignee — an active holder of that role, among any others they
+ * hold, at the branch.
  *
  * The role-holder check re-reads the user rather than trusting the token, which carries a role
  * name but no role id; it only runs when the cheaper checks have already failed.
@@ -120,7 +121,7 @@ export async function requireTaskInstanceAccess(user: AccessTokenPayload, instan
     if (roleId !== null && user.branchIds.includes(branchId)) {
         const caller = await UserService.getUserById(user.userId)
 
-        if (caller?.isActive && caller.roleId === roleId) {
+        if (caller?.isActive && caller.roleIds.includes(roleId)) {
             return
         }
     }

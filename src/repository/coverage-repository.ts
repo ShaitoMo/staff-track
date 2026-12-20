@@ -9,14 +9,10 @@ export interface ScheduledShiftRoleRow {
 
 export class CoverageRepository {
     /**
-     * Every shift scheduled from a period at this branch across the whole week, in one query —
-     * shifts carries no role column, so the role comes through the worker instead.
-     *
-     * That join is to the worker's *current* roleId, not the role they held on `shiftDate` — there
-     * is no history of past role changes to join against instead. A role change today silently
-     * rewrites how every past week's coverage numbers read, since the same shift rows get re-joined
-     * to the new role on the next request. `userId` is carried through so the read side can still
-     * count distinct workers rather than distinct shift rows.
+     * Every shift scheduled from a period at this branch across the whole week, in one query, with
+     * the role each one is worked as — stored on the shift, so changing someone's roles later
+     * doesn't rewrite past weeks. `userId` is carried through so the read side can still count
+     * distinct workers rather than distinct shift rows.
      */
     static async getScheduledShiftsByBranch(
         branchId: number,
@@ -33,7 +29,7 @@ export class CoverageRepository {
                 shiftDate: true,
                 periodId: true,
                 userId: true,
-                user: { select: { roleId: true } },
+                roleId: true,
             },
         })
 
@@ -41,7 +37,7 @@ export class CoverageRepository {
             shiftDate: shift.shiftDate,
             // narrowed by the periodId: { not: null } filter above
             periodId: shift.periodId as number,
-            roleId: shift.user.roleId,
+            roleId: shift.roleId,
             userId: shift.userId,
         }))
     }

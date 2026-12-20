@@ -26,6 +26,7 @@ import { translateError } from "@/lib/error-messages";
 import { copyWeek, createShift, deleteShift, setShiftRegister } from "@/lib/api/shifts";
 import { addDays, formatDay, formatDayStacked } from "@/lib/coverage-rows";
 import {
+    canFill,
     NEEDS_DOT,
     OpenRegisterRow,
     RegisterSeat,
@@ -321,7 +322,7 @@ function RoleCellView({
     const cell = row.cells[cellIndex];
     // each name isolated on its own, so an English role or period doesn't reorder the Arabic around it
     const where = [isolate(row.roleName), isolate(row.periodName), formatDay(cell.date, locale)].join(t.common.listSeparator);
-    const free = staff.filter((member) => member.roleId === row.roleId && !busy.has(member.userId));
+    const free = staff.filter((member) => canFill(member, row.roleId) && !busy.has(member.userId));
     const optionsFor = (registerId: number | null) =>
         free.map((member) => ({ value: `${member.userId}:${registerId ?? NO_REGISTER}`, name: member.name }));
 
@@ -330,6 +331,7 @@ function RoleCellView({
         run(() =>
             createShift({
                 user_id: Number(userId),
+                role_id: row.roleId,
                 branch_id: branchId,
                 period_id: row.periodId,
                 shift_date: cell.date,

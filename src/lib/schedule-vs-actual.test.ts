@@ -26,6 +26,7 @@ function shift(overrides: Partial<ShiftView> = {}): ShiftView {
     return {
         shift_id: nextShiftId++,
         user_id: 1,
+        role_id: 1,
         branch_id: 1,
         register_id: null,
         period_id: null,

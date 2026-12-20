@@ -81,7 +81,8 @@ export class ShiftRepository {
         const shifts = await db.shift.findMany({
             where: { branchId, shiftDate: { gte: from, lte: to } },
             include: {
-                user: { select: { name: true, role: { select: { name: true } } } },
+                user: { select: { name: true, roles: { select: { role: { select: { name: true } } }, orderBy: { roleId: 'asc' } } } },
+                role: { select: { name: true } },
                 register: { select: { name: true } },
             },
             orderBy: [{ shiftDate: 'asc' }, { startTime: 'asc' }, { shiftId: 'asc' }],
@@ -91,7 +92,8 @@ export class ShiftRepository {
             shift_id: shift.shiftId,
             user_id: shift.userId,
             user_name: shift.user.name,
-            role_name: shift.user.role.name,
+            role_name: shift.role.name,
+            user_role_names: shift.user.roles.map(({ role }) => role.name),
             shift_date: toDateOnlyString(shift.shiftDate),
             start_time: toTimeOnlyString(shift.startTime),
             end_time: toTimeOnlyString(shift.endTime),
@@ -164,6 +166,7 @@ export class ShiftRepository {
             const shift = await db.shift.create({
                 data: {
                     userId: data.user_id,
+                    roleId: data.role_id,
                     branchId: data.branch_id,
                     registerId: data.register_id ?? null,
                     periodId: data.period_id ?? null,
@@ -176,8 +179,9 @@ export class ShiftRepository {
 
             return ShiftRepository.toView(shift);
         } catch (error: unknown) {
-            // The service has already checked every other foreign key this row carries, so the
-            // scheduling manager is the only one left that can still be missing.
+            // The service has already checked every other foreign key this row carries (the role
+            // through the worker holding it), so the scheduling manager is the only one left that
+            // can still be missing.
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
                 throw new UserNotFoundError('created_by is not an existing user')
             }
@@ -195,6 +199,7 @@ export class ShiftRepository {
                 where: { shiftId },
                 data: {
                     userId: data.user_id,
+                    roleId: data.role_id,
                     branchId: data.branch_id,
                     registerId: data.register_id,
                     shiftDate: data.shift_date,
@@ -234,6 +239,7 @@ export class ShiftRepository {
         return {
             shift_id: shift.shiftId,
             user_id: shift.userId,
+            role_id: shift.roleId,
             branch_id: shift.branchId,
             register_id: shift.registerId,
             period_id: shift.periodId,

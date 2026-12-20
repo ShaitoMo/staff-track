@@ -22,7 +22,8 @@ export type ShiftFiltersInput = z.infer<typeof ShiftFiltersSchema>;
 // ---------- Creation (POST /api/shifts) ----------
 
 /**
- * POST /api/shifts. `register_id` must belong to `branch_id` (service-checked). `period_id`, if
+ * POST /api/shifts. `role_id` is the role the shift is worked as, one the worker holds
+ * (service-checked). `register_id` must belong to `branch_id` (service-checked). `period_id`, if
  * given, supplies `start_time`/`end_time` from its defaults — omit your own, they'd silently
  * conflict; without `period_id`, both times are required. `created_by` is session-derived, not
  * client-supplied. `end_time` must be strictly after `start_time`, so an overnight shift is two
@@ -30,6 +31,7 @@ export type ShiftFiltersInput = z.infer<typeof ShiftFiltersSchema>;
  */
 export const CreateShiftSchema = z.object({
     user_id: z.number().int().positive(),
+    role_id: z.number().int().positive(),
     branch_id: z.number().int().positive(),
     register_id: z.number().int().positive().nullable().optional(),
     period_id: z.number().int().positive().optional(),
@@ -86,12 +88,14 @@ export type CreateShiftInput = z.infer<typeof CreateShiftSchema> & { created_by:
 /**
  * PATCH /api/shifts/:shiftId. Absent means 'leave it alone' — `register_id: null` is the only way
  * to clear one. `user_id` is editable (re-checks branch membership and overlap for the new worker).
+ * `role_id` is editable; whenever it or the worker changes, the worker must hold the role.
  * `created_by` is not editable — it records who scheduled, not who last touched. `start_time`/
  * `end_time` must be sent together, since either alone can't be validated against the half still
  * in the database.
  */
 export const UpdateShiftSchema = z.object({
     user_id: z.number().int().positive().optional(),
+    role_id: z.number().int().positive().optional(),
     branch_id: z.number().int().positive().optional(),
     register_id: z.number().int().positive().nullable().optional(),
     shift_date: DateOnlySchema.optional(),
@@ -139,6 +143,7 @@ export type UpdateShiftInput = z.infer<typeof UpdateShiftSchema>;
  * POST /api/shifts/copy-week. Copies one branch's shifts from the seven days before `week_start`
  * onto the seven days from it, same people, periods, registers and hours. `week_start` is not
  * forced to a Monday — the schedule page always sends one, and any 7-day window copies the same way.
+ * Each copy keeps its shift's role.
  */
 export const CopyWeekSchema = z.object({
     branch_id: z.number().int().positive(),
@@ -147,7 +152,7 @@ export const CopyWeekSchema = z.object({
 
 export type CopyWeekInput = z.infer<typeof CopyWeekSchema>;
 
-/** `skipped` counts source shifts left out: the person clashes, left the branch, or is inactive. */
+/** `skipped` counts source shifts left out: the person clashes, left the branch, is inactive, or no longer holds the shift's role. */
 export interface CopyWeekResult {
     created: number;
     skipped: number;
@@ -170,7 +175,10 @@ export interface BranchScheduleShift {
     shift_id: number;
     user_id: number;
     user_name: string;
+    /** the role this shift is worked as */
     role_name: string;
+    /** every role the person holds, e.g. a manager working a cashier shift is still a manager */
+    user_role_names: string[];
     shift_date: string;
     start_time: string;
     end_time: string;
@@ -190,6 +198,7 @@ export interface BranchScheduleView {
 export interface ShiftView {
     shift_id: number;
     user_id: number;
+    role_id: number;
     branch_id: number;
     register_id: number | null;
     period_id: number | null;
