@@ -2,7 +2,7 @@ import { TaskStatus } from '@prisma/client';
 
 jest.mock('@/lib/db', () => ({ db: {} }));
 jest.mock('@/repository/user-repository', () => ({
-    UserRepository: { getUserById: jest.fn(), getAuthContext: jest.fn() },
+    UserRepository: { getUserById: jest.fn(), getAuthContext: jest.fn(), getRoleAssignments: jest.fn() },
 }));
 jest.mock('@/repository/user-branch-repository', () => ({
     UserBranchRepository: { getUserBranches: jest.fn() },
@@ -39,6 +39,12 @@ const getUserById = UserRepository.getUserById as jest.MockedFunction<
 const getAuthContext = UserRepository.getAuthContext as jest.MockedFunction<
     typeof UserRepository.getAuthContext
 >;
+const getRoleAssignments = UserRepository.getRoleAssignments as jest.MockedFunction<
+    typeof UserRepository.getRoleAssignments
+>;
+// 23:30 UTC on the 14th is already 01:30 on the 15th in Beirut
+const ROLE_GIVEN_AT = new Date('2026-12-14T23:30:00Z');
+const ROLE_SINCE = new Date('2026-12-15T00:00:00Z');
 const getUserBranches = UserBranchRepository.getUserBranches as jest.MockedFunction<
     typeof UserBranchRepository.getUserBranches
 >;
@@ -297,6 +303,7 @@ describe('getTaskInstances — resolving the user_id filter', () => {
 
     it('passes an empty branchIds list through rather than fetching branch links again', async () => {
         getUserById.mockResolvedValue(user());
+        getRoleAssignments.mockResolvedValue([{ roleId: ROLE, assignedAt: ROLE_GIVEN_AT }]);
         getUserBranches.mockResolvedValue([]);
         getTaskInstances.mockResolvedValue([]);
 
@@ -304,7 +311,30 @@ describe('getTaskInstances — resolving the user_id filter', () => {
 
         expect(getTaskInstances).toHaveBeenCalledWith(
             expect.objectContaining({
-                assignedToUser: { userId: ASSIGNEE, roleIds: [ROLE], branchIds: [] },
+                assignedToUser: { userId: ASSIGNEE, roles: [{ roleId: ROLE, since: ROLE_SINCE }], branchIds: [] },
+            }),
+        );
+    });
+
+    it('starts each role on the Beirut day it was given', async () => {
+        getUserById.mockResolvedValue(user());
+        getRoleAssignments.mockResolvedValue([
+            { roleId: ROLE, assignedAt: new Date('2026-01-10T08:00:00Z') },
+            { roleId: ROLE + 1, assignedAt: ROLE_GIVEN_AT },
+        ]);
+        getUserBranches.mockResolvedValue([]);
+        getTaskInstances.mockResolvedValue([]);
+
+        await TaskInstanceService.getTaskInstancesForUser(ASSIGNEE, {});
+
+        expect(getTaskInstances).toHaveBeenCalledWith(
+            expect.objectContaining({
+                assignedToUser: expect.objectContaining({
+                    roles: [
+                        { roleId: ROLE, since: new Date('2026-01-10T00:00:00Z') },
+                        { roleId: ROLE + 1, since: ROLE_SINCE },
+                    ],
+                }),
             }),
         );
     });
@@ -321,6 +351,7 @@ describe('getTaskInstancesForUser — a worker attached to no branch', () => {
 
     it('still asks for personal tasks — an empty branchIds list only closes off role-targeted ones', async () => {
         getUserById.mockResolvedValue(user());
+        getRoleAssignments.mockResolvedValue([{ roleId: ROLE, assignedAt: ROLE_GIVEN_AT }]);
         getUserBranches.mockResolvedValue([]);
         getTaskInstances.mockResolvedValue([]);
 
@@ -330,7 +361,7 @@ describe('getTaskInstancesForUser — a worker attached to no branch', () => {
         // only the role-targeted arm (branchId: { in: [] }) goes empty.
         expect(getTaskInstances).toHaveBeenCalledWith(
             expect.objectContaining({
-                assignedToUser: { userId: ASSIGNEE, roleIds: [ROLE], branchIds: [] },
+                assignedToUser: { userId: ASSIGNEE, roles: [{ roleId: ROLE, since: ROLE_SINCE }], branchIds: [] },
             }),
         );
     });

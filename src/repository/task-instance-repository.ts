@@ -8,11 +8,13 @@ import { offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } fr
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
  * so 'this user's instances' is the union of both: tasks addressed to them personally, plus
- * tasks addressed to any role they hold at a branch they actually work at.
+ * tasks addressed to any role they hold at a branch they actually work at, due on or after the
+ * day they got that role. Work a role missed before someone held it isn't theirs.
  */
 export interface AssignedToUserFilter {
     userId: number;
-    roleIds: number[];
+    /** `since` is the Beirut day the role was given, as UTC midnight like `due_date`. */
+    roles: { roleId: number; since: Date }[];
     branchIds: number[];
 }
 
@@ -260,12 +262,18 @@ export class TaskInstanceRepository {
             task.branchId = branchId;
         }
 
-        if (assignedToUser) {
-            task.OR = [
-                { assignedTo: assignedToUser.userId },
-                { assignedRoleId: { in: assignedToUser.roleIds }, branchId: { in: assignedToUser.branchIds } },
-            ];
-        }
+        // the role arms filter on the instance's due date as well as the task, so the OR sits on the instance
+        const assignment: Prisma.TaskInstanceWhereInput[] = assignedToUser
+            ? [{
+                OR: [
+                    { task: { assignedTo: assignedToUser.userId } },
+                    ...assignedToUser.roles.map(({ roleId, since }) => ({
+                        dueDate: { gte: since },
+                        task: { assignedRoleId: roleId, branchId: { in: assignedToUser.branchIds } },
+                    })),
+                ],
+            }]
+            : [];
 
         return {
             dueDate: dueDate ?? (dueFrom !== undefined || dueTo !== undefined
@@ -274,6 +282,7 @@ export class TaskInstanceRepository {
             completedAt: completedFrom !== undefined ? { gte: completedFrom } : undefined,
             status,
             ...(Object.keys(task).length > 0 ? { task } : {}),
+            ...(assignment.length > 0 ? { AND: assignment } : {}),
             // A deactivated task's outstanding work is cancelled, so its pending instances drop
             // out of the list. Anything already completed stays: the photo and the sign-off are
             // the record of work that did happen, and a flag flipped today cannot unmake that.

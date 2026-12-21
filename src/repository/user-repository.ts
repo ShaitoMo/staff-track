@@ -21,14 +21,29 @@ function toSafeUser({ roles, ...user }: SelectedUser): SafeUser {
     return { ...user, roleIds: roles.map((role) => role.roleId) }
 }
 
-/** Replaces the roles wholesale; undefined leaves them as they are. */
+/**
+ * Sets the roles to exactly this list; undefined leaves them as they are. A role they already
+ * hold keeps its row, and so its assigned_at, which decides how far back its tasks reach them.
+ */
 function rolesWrite(roleIds: number[] | undefined) {
     return roleIds === undefined
         ? undefined
-        : { deleteMany: {}, create: roleIds.map((roleId) => ({ roleId })) }
+        : {
+            deleteMany: { roleId: { notIn: roleIds } },
+            createMany: { data: roleIds.map((roleId) => ({ roleId })), skipDuplicates: true },
+        }
 }
 
 export class UserRepository {
+    /** Each role the user holds, with when they got it. */
+    static async getRoleAssignments(userId: number): Promise<{ roleId: number; assignedAt: Date }[]> {
+        return db.userRole.findMany({
+            where: { userId },
+            select: { roleId: true, assignedAt: true },
+            orderBy: { roleId: 'asc' },
+        })
+    }
+
     static async createUser(data: CreateUserInput): Promise<SafeUser> {
         try {
             return toSafeUser(await db.user.create({

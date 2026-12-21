@@ -304,7 +304,7 @@ async function main() {
   });
   const userId = (name: string) => users.find((user) => user.name === name)!.userId;
   await prisma.userRole.createMany({
-    data: users.map((user) => ({ userId: user.userId, roleId: user.roleId })),
+    data: users.map((user) => ({ userId: user.userId, roleId: user.roleId, assignedAt: user.createdAt })),
   });
   const staff = PEOPLE.map((person) => ({ ...person, userId: userId(person.name) }));
   type Staff = (typeof staff)[number];
