@@ -8,8 +8,9 @@ import { offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } fr
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
  * so 'this user's instances' is the union of both: tasks addressed to them personally, plus
- * tasks addressed to any role they hold at a branch they actually work at, due on or after the
- * day they got that role. Work a role missed before someone held it isn't theirs.
+ * tasks addressed to any role they hold at a branch they actually work at. A repeating task's
+ * copies missed before they got the role are left out: that Missed list isn't theirs. An overdue
+ * one-off still is (it can still be done, and may have nobody else), and so is finished work.
  */
 export interface AssignedToUserFilter {
     userId: number;
@@ -262,14 +263,15 @@ export class TaskInstanceRepository {
             task.branchId = branchId;
         }
 
-        // the role arms filter on the instance's due date as well as the task, so the OR sits on the instance
+        // the role arms filter on the instance as well as the task, so the OR sits on the instance
         const assignment: Prisma.TaskInstanceWhereInput[] = assignedToUser
             ? [{
                 OR: [
                     { task: { assignedTo: assignedToUser.userId } },
                     ...assignedToUser.roles.map(({ roleId, since }) => ({
-                        dueDate: { gte: since },
                         task: { assignedRoleId: roleId, branchId: { in: assignedToUser.branchIds } },
+                        // what splitMissed (lib/staff-home.ts) calls missed, from before this role was theirs
+                        NOT: { status: TaskStatus.pending, dueDate: { lt: since }, task: { recurrence: { not: null } } },
                     })),
                 ],
             }]

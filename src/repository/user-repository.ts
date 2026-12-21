@@ -23,7 +23,7 @@ function toSafeUser({ roles, ...user }: SelectedUser): SafeUser {
 
 /**
  * Sets the roles to exactly this list; undefined leaves them as they are. A role they already
- * hold keeps its row, and so its assigned_at, which decides how far back its tasks reach them.
+ * hold keeps its row, and so its assigned_at, which decides how far back its missed tasks reach them.
  */
 function rolesWrite(roleIds: number[] | undefined) {
     return roleIds === undefined

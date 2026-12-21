@@ -119,8 +119,8 @@ model Branch {
 model UserRole {
   userId Int @map("user_id")
   roleId Int @map("role_id")
-  /// When they got this role. Role-assigned tasks reach them from this day on, so work the role
-  /// missed before they held it isn't counted against them. Kept when other roles are edited.
+  /// When they got this role. A repeating role task's copies missed before this day aren't shown
+  /// to them as missed; overdue one-offs and finished work are. Kept when other roles are edited.
   assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [userId])

@@ -18,6 +18,11 @@ const assignmentArms = (where: Prisma.TaskInstanceWhereInput): Prisma.TaskInstan
 
 const SINCE = new Date('2026-12-01T00:00:00Z');
 
+/** A repeating task's copies left pending before this day: the Missed list from before they held the role. */
+const missedBefore = (since: Date) => ({
+    NOT: { status: TaskStatus.pending, dueDate: { lt: since }, task: { recurrence: { not: null } } },
+});
+
 /** What every list query carries: cancelled work is hidden, finished work is not. */
 const CANCELLATION_OR = [
     { status: { not: TaskStatus.pending } },
@@ -56,7 +61,7 @@ describe('buildWhere — cancellation', () => {
         expect(where.OR).toEqual(CANCELLATION_OR);
         expect(assignmentArms(where)).toEqual([
             { task: { assignedTo: 7 } },
-            { dueDate: { gte: SINCE }, task: { assignedRoleId: 2, branchId: { in: [1, 4] } } },
+            { task: { assignedRoleId: 2, branchId: { in: [1, 4] } }, ...missedBefore(SINCE) },
         ]);
     });
 });
@@ -105,7 +110,7 @@ describe('buildWhere — filters', () => {
         expect(roleArm.task).toEqual({ assignedRoleId: 2, branchId: { in: [1, 4] } });
     });
 
-    it("only reaches a role's work due on or after the day the person got that role", () => {
+    it("leaves out a repeating task's copies missed before the person got that role", () => {
         const cleanerSince = new Date('2026-12-15T00:00:00Z');
         const where = buildWhere({
             assignedToUser: {
@@ -117,8 +122,23 @@ describe('buildWhere — filters', () => {
         const [, cashierArm, cleanerArm] = assignmentArms(where);
 
         // each role keeps its own start day: a newer role doesn't pull in its older missed work
-        expect(cashierArm.dueDate).toEqual({ gte: SINCE });
-        expect(cleanerArm).toEqual({ dueDate: { gte: cleanerSince }, task: { assignedRoleId: 5, branchId: { in: [1] } } });
+        expect(cashierArm.NOT).toEqual(missedBefore(SINCE).NOT);
+        expect(cleanerArm).toEqual({ task: { assignedRoleId: 5, branchId: { in: [1] } }, ...missedBefore(cleanerSince) });
+    });
+
+    it('keeps overdue one-off work and finished work from before the role, so neither loses its last owner', () => {
+        const [, roleArm] = assignmentArms(
+            buildWhere({ assignedToUser: { userId: 7, roles: [{ roleId: 2, since: SINCE }], branchIds: [1] } }),
+        );
+
+        // only pending copies of repeating tasks are cut: a one-off (recurrence null) still due, and
+        // anything completed or reviewed under an earlier spell of the role, stay on the list
+        expect(roleArm.dueDate).toBeUndefined();
+        expect(roleArm.NOT).toEqual({
+            status: TaskStatus.pending,
+            dueDate: { lt: SINCE },
+            task: { recurrence: { not: null } },
+        });
     });
 
     it('gives a user attached to no branch an empty branch list rather than an open one', () => {
@@ -137,7 +157,7 @@ describe('buildWhere — filters', () => {
         expect(where.task).toEqual({ branchId: 3 });
         expect(assignmentArms(where)).toEqual([
             { task: { assignedTo: 7 } },
-            { dueDate: { gte: SINCE }, task: { assignedRoleId: 2, branchId: { in: [3] } } },
+            { task: { assignedRoleId: 2, branchId: { in: [3] } }, ...missedBefore(SINCE) },
         ]);
     });
 });
