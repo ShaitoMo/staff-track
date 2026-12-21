@@ -1,5 +1,5 @@
 import { request } from "@/lib/api-client";
-import type { CopyWeekResult } from "@/types/shift";
+import type { CopyWeekResult, ShiftView } from "@/types/shift";
 
 /** Times come from the period, so the schedule never sends its own. */
 export interface ScheduleShiftInput {
@@ -12,8 +12,11 @@ export interface ScheduleShiftInput {
     register_id?: number;
 }
 
-export async function createShift(input: ScheduleShiftInput): Promise<void> {
-    await request("/api/shifts", { method: "POST", json: input });
+/** Answers with the new shift's id. */
+export async function createShift(input: ScheduleShiftInput): Promise<number> {
+    const res = await request("/api/shifts", { method: "POST", json: input });
+    const shift: ShiftView = await res.json();
+    return shift.shift_id;
 }
 
 export async function setShiftRegister(shiftId: number, registerId: number | null): Promise<void> {
