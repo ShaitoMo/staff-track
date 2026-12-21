@@ -1,27 +1,13 @@
 import { request } from "@/lib/api-client";
 import type { CopyWeekResult } from "@/types/shift";
+import type { WireChange } from "@/lib/schedule-draft";
 
-/** Times come from the period, so the schedule never sends its own. */
-export interface ScheduleShiftInput {
-    user_id: number;
-    /** the grid row's role, which the shift is worked as */
-    role_id: number;
-    branch_id: number;
-    period_id: number;
-    shift_date: string;
-    register_id?: number;
-}
-
-export async function createShift(input: ScheduleShiftInput): Promise<void> {
-    await request("/api/shifts", { method: "POST", json: input });
-}
-
-export async function setShiftRegister(shiftId: number, registerId: number | null): Promise<void> {
-    await request(`/api/shifts/${shiftId}`, { method: "PATCH", json: { register_id: registerId } });
-}
-
-export async function deleteShift(shiftId: number): Promise<void> {
-    await request(`/api/shifts/${shiftId}`, { method: "DELETE" });
+/** The schedule grid's draft for one branch's week, saved whole or not at all. */
+export async function saveScheduleDraft(branchId: number, weekStart: string, changes: WireChange[]): Promise<void> {
+    await request("/api/shifts/batch", {
+        method: "POST",
+        json: { branch_id: branchId, week_start: weekStart, changes },
+    });
 }
 
 export async function copyWeek(branchId: number, weekStart: string): Promise<CopyWeekResult> {

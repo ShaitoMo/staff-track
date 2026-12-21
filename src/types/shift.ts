@@ -158,6 +158,53 @@ export interface CopyWeekResult {
     skipped: number;
 }
 
+// ---------- Saving the schedule grid's draft (POST /api/shifts/batch) ----------
+
+const PositiveIdSchema = z.number().int().positive();
+/** A saved shift's id, or the `ref` of a shift added earlier in the same draft (negative). */
+const DraftShiftRefSchema = z.number().int().refine((id) => id !== 0, 'Must be a shift id or a drafted ref');
+
+const DraftChangeSchema = z.discriminatedUnion('kind', [
+    z.object({
+        kind: z.literal('add'),
+        ref: z.number().int().negative(),
+        user_id: PositiveIdSchema,
+        role_id: PositiveIdSchema,
+        period_id: PositiveIdSchema,
+        shift_date: DateOnlySchema,
+        register_id: PositiveIdSchema.nullable(),
+    }),
+    z.object({ kind: z.literal('remove'), shift_id: DraftShiftRefSchema }),
+    z.object({ kind: z.literal('move'), shift_id: DraftShiftRefSchema, register_id: PositiveIdSchema.nullable() }),
+]);
+
+/**
+ * POST /api/shifts/batch. The edits one manager made to one branch's week, in the order made; all
+ * are written or none are. Each add has a period (the grid's rows are periods) and falls inside the
+ * week, so the save can hold the same week lock copy-week takes. A later change names a shift the
+ * draft adds by that add's negative `ref`.
+ */
+export const SaveScheduleDraftSchema = z.object({
+    branch_id: PositiveIdSchema,
+    week_start: DateOnlySchema,
+    // a week's worth of hand edits; the cap keeps one save inside the week lock's time limit
+    changes: z.array(DraftChangeSchema).min(1).max(200),
+}).superRefine((data, ctx) => {
+    if (!(data.week_start instanceof Date)) return;
+    const weekEnd = data.week_start.getTime() + 6 * 24 * 60 * 60 * 1000;
+
+    data.changes.forEach((change, index) => {
+        if (change.kind !== 'add') return;
+        const day = change.shift_date.getTime();
+        if (day < data.week_start.getTime() || day > weekEnd) {
+            ctx.addIssue({ code: 'custom', path: ['changes', index, 'shift_date'], message: 'Must fall in the week from week_start' });
+        }
+    });
+});
+
+export type SaveScheduleDraftInput = z.infer<typeof SaveScheduleDraftSchema>;
+export type DraftChangeInput = SaveScheduleDraftInput['changes'][number];
+
 // ---------- A branch's week, readable by its staff (GET /api/branches/:branchId/schedule) ----------
 
 /** Always one 7-day window from `week_start`, so a read stays bounded whoever asks. */

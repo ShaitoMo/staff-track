@@ -23,7 +23,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import { useLocale, useT } from "@/i18n/client";
 import { isolate } from "@/i18n/locales";
 import { translateError } from "@/lib/error-messages";
-import { copyWeek, createShift, deleteShift, setShiftRegister } from "@/lib/api/shifts";
+import { copyWeek } from "@/lib/api/shifts";
 import { addDays, formatDay, formatDayStacked } from "@/lib/coverage-rows";
 import {
     canFill,
@@ -35,6 +35,7 @@ import {
     slotKey,
     StaffMember,
 } from "@/lib/schedule-grid";
+import { NewShift } from "@/lib/schedule-draft";
 import { TOUCH_HEIGHT } from "@/lib/touch";
 import { CHOSEN } from "@/lib/selection";
 import { cn } from "@/lib/utils";
@@ -62,31 +63,9 @@ function useLayout(): "both" | "table" | "day" {
     );
 }
 
-/** Runs one schedule edit, then refreshes the server data; keeps its own pending and error state per cell. */
-function useScheduleAction() {
-    const router = useRouter();
-    const [pending, startTransition] = useTransition();
-    const [error, setError] = useState<string | null>(null);
-    const t = useT();
-
-    function run(action: () => Promise<void>) {
-        setError(null);
-        startTransition(async () => {
-            try {
-                await action();
-                router.refresh();
-            } catch (caught) {
-                setError(translateError(caught, t.errors).formMessage);
-            }
-        });
-    }
-
-    return { pending, error, run };
-}
-
 /**
  * `tag` sits between the name and the remove button — the register a person works, when there is one to show.
- * Removing deletes the shift, so it asks first.
+ * Removing only drafts it, so Discard undoes it and nothing asks first.
  */
 function PersonChip({
     person,
@@ -102,12 +81,6 @@ function PersonChip({
     tag?: React.ReactNode;
 }) {
     const t = useT();
-    const [confirming, setConfirming] = useState(false);
-
-    function remove() {
-        setConfirming(false);
-        onRemove();
-    }
 
     return (
         <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-card py-0.5 pe-0.5 ps-2 text-xs">
@@ -120,26 +93,11 @@ function PersonChip({
                 type="button"
                 aria-label={t.schedule.removeFrom(person.name, where)}
                 disabled={disabled}
-                onClick={() => setConfirming(true)}
+                onClick={onRemove}
                 className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 [@media(pointer:coarse)]:size-8"
             >
                 <XIcon className="size-3" />
             </button>
-            <AlertDialog open={confirming} onOpenChange={setConfirming}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t.schedule.removeTitle}</AlertDialogTitle>
-                        <AlertDialogDescription>{t.schedule.removeDescription(person.name, where)}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
-                        {/* closed means already confirmed: the popup outlives the click while it fades */}
-                        <AlertDialogAction variant="destructive" disabled={!confirming} onClick={remove}>
-                            {t.schedule.remove}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
         </span>
     );
 }
@@ -166,7 +124,7 @@ function PickerOptions({ groups }: { groups: PickerGroup[] }) {
     );
 }
 
-/** A Select that never holds a value: picking an option fires `onPick` and the cell re-renders from fresh data. */
+/** A Select that never holds a value: picking an option fires `onPick` and the cell re-renders from the draft. */
 function PersonPicker({
     placeholder,
     label,
@@ -206,6 +164,13 @@ function PersonPicker({
 }
 
 const NO_REGISTER = "none";
+
+/** What the grid's cells do to the draft. */
+export interface GridEdits {
+    add: (shift: NewShift) => void;
+    remove: (shiftId: number) => void;
+    move: (shiftId: number, registerId: number | null) => void;
+}
 
 /**
  * The register on a person's chip: shows where they work, and is itself the control to move them
@@ -283,23 +248,9 @@ function RegisterSelect({
     );
 }
 
-function CellShell({ pending, error, children }: { pending: boolean; error: string | null; children: React.ReactNode }) {
-    return (
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
-            {children}
-            {pending ? <Spinner /> : null}
-            {error ? (
-                <p role="alert" className="text-xs text-destructive">
-                    {error}
-                </p>
-            ) : null}
-        </div>
-    );
-}
-
 /**
  * Building the week happens here: the Add picker offers "on Register 2" groups next to "No register",
- * so one pick creates the shift already seated.
+ * so one pick drafts the shift already seated. Every edit goes to the draft; Save writes them.
  */
 function RoleCellView({
     branchId,
@@ -308,6 +259,8 @@ function RoleCellView({
     staff,
     busy,
     openSeats,
+    disabled,
+    edits,
 }: {
     branchId: number;
     row: RoleRow;
@@ -315,8 +268,9 @@ function RoleCellView({
     staff: StaffMember[];
     busy: Set<number>;
     openSeats: RegisterSeat[];
+    disabled: boolean;
+    edits: GridEdits;
 }) {
-    const { pending, error, run } = useScheduleAction();
     const t = useT();
     const locale = useLocale();
     const cell = row.cells[cellIndex];
@@ -328,20 +282,18 @@ function RoleCellView({
 
     function add(value: string) {
         const [userId, registerId] = value.split(":");
-        run(() =>
-            createShift({
-                user_id: Number(userId),
-                role_id: row.roleId,
-                branch_id: branchId,
-                period_id: row.periodId,
-                shift_date: cell.date,
-                ...(registerId === NO_REGISTER ? {} : { register_id: Number(registerId) }),
-            }),
-        );
+        edits.add({
+            user_id: Number(userId),
+            role_id: row.roleId,
+            branch_id: branchId,
+            period_id: row.periodId,
+            shift_date: cell.date,
+            register_id: registerId === NO_REGISTER ? null : Number(registerId),
+        });
     }
 
     return (
-        <CellShell pending={pending} error={error}>
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
             {/* A met slot shows only its people; the number appears only when someone is still needed. */}
             {cell.shortfall > 0 ? (
                 <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -355,15 +307,15 @@ function RoleCellView({
                     key={person.shiftId}
                     person={person}
                     where={where}
-                    disabled={pending}
-                    onRemove={() => run(() => deleteShift(person.shiftId))}
+                    disabled={disabled}
+                    onRemove={() => edits.remove(person.shiftId)}
                     tag={
                         <RegisterTag
                             person={person}
                             openSeats={openSeats}
                             where={where}
-                            disabled={pending}
-                            onPick={(registerId) => run(() => setShiftRegister(person.shiftId, registerId))}
+                            disabled={disabled}
+                            onPick={(registerId) => edits.move(person.shiftId, registerId)}
                         />
                     }
                 />
@@ -375,13 +327,13 @@ function RoleCellView({
                     ...openSeats.map((seat) => ({ label: t.schedule.onRegister(seat.name), options: optionsFor(seat.registerId) })),
                     { label: t.schedule.noRegister, options: optionsFor(null) },
                 ]}
-                disabled={pending}
+                disabled={disabled}
                 onPick={add}
             />
             {free.length === 0 && cell.shortfall > 0 ? (
                 <span className="text-xs text-muted-foreground">{t.schedule.noneFree(row.roleName)}</span>
             ) : null}
-        </CellShell>
+        </div>
     );
 }
 
@@ -429,6 +381,8 @@ export function ScheduleGrid({
     registerRoleIds,
     staff,
     slots,
+    disabled,
+    edits,
 }: {
     branchId: number;
     dates: string[];
@@ -444,6 +398,9 @@ export function ScheduleGrid({
     staff: StaffMember[];
     /** Everyone on each (date, period), keyed by slotKey — grouped once on the server. */
     slots: Record<string, SchedulePerson[]>;
+    /** While the draft is saving. */
+    disabled: boolean;
+    edits: GridEdits;
 }) {
     const layout = useLayout();
     const t = useT();
@@ -477,6 +434,8 @@ export function ScheduleGrid({
             staff={staff}
             busy={busyIn(row.cells[index].date, row.periodId)}
             openSeats={usesRegisters(row.roleId) ? openRow?.cells[index].open ?? [] : []}
+            disabled={disabled}
+            edits={edits}
         />
     );
 
@@ -565,7 +524,7 @@ export function ScheduleGrid({
 /**
  * The narrow-screen schedule: a strip of the week's days, each marked when it still needs someone,
  * and the chosen day below. Opens on today when today is in this week. The choice is local state,
- * so it survives the refresh after each edit.
+ * so it survives each edit and the refresh after a save.
  */
 function DayView({
     dates,

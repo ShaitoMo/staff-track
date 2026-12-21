@@ -31,9 +31,24 @@ export interface OverlapQuery {
 /** Same span question as OverlapQuery, asked of a register instead of a person. */
 export type RegisterOverlapQuery = Omit<OverlapQuery, 'userId'> & { registerId: number };
 
+/** The connection a read or write runs on: the shared one, or a transaction's (withScheduleLock). */
+export type ShiftClient = Prisma.TransactionClient;
+
+/**
+ * Prisma's defaults (2 s to get a connection, 5 s in all) are too tight here: a saved draft runs a
+ * few queries per change, one after another, against a remote database, and waiting for the lock
+ * counts too. Sized for the largest draft SaveScheduleDraftSchema allows.
+ */
+const WEEK_LOCK_LIMITS = { maxWait: 10_000, timeout: 60_000 };
+
+/** The one lock on a branch's week: copy-week, Auto-fill's approve and a saved grid draft all take it. */
+function weekLockKey(branchId: number, weekStart: Date): string {
+    return `copy-week:${branchId}:${toDateOnlyString(weekStart)}`;
+}
+
 export class ShiftRepository {
-    static async getShiftById(shiftId: number): Promise<ShiftView | null> {
-        const shift = await db.shift.findUnique({
+    static async getShiftById(shiftId: number, client: ShiftClient = db): Promise<ShiftView | null> {
+        const shift = await client.shift.findUnique({
             where: { shiftId },
         })
 
@@ -67,8 +82,8 @@ export class ShiftRepository {
      * then 17:00-21:00 is a normal handover, not a clash. Branch is deliberately not a filter — see
      * ShiftService.assertNoDoubleBooking.
      */
-    static async getOverlappingShifts(query: OverlapQuery | RegisterOverlapQuery): Promise<ShiftView[]> {
-        const shifts = await db.shift.findMany({
+    static async getOverlappingShifts(query: OverlapQuery | RegisterOverlapQuery, client: ShiftClient = db): Promise<ShiftView[]> {
+        const shifts = await client.shift.findMany({
             where: ShiftRepository.buildOverlapWhere(query),
             orderBy: [{ startTime: 'asc' }, { shiftId: 'asc' }],
         });
@@ -116,12 +131,7 @@ export class ShiftRepository {
         plan: (booked: ShiftView[]) => NewShiftRow[],
     ): Promise<number> {
         const { branchId, from, to, userIds, registerIds } = window;
-        const lockKey = `copy-week:${branchId}:${toDateOnlyString(from)}`;
-
-        return db.$transaction(async (tx) => {
-            // Transaction-scoped: released at commit or rollback, so it can't leak.
-            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
-
+        return ShiftRepository.withScheduleLock(branchId, from, async (tx) => {
             const booked = await tx.shift.findMany({
                 where: {
                     OR: [{ userId: { in: userIds } }, { registerId: { in: registerIds } }],
@@ -138,6 +148,20 @@ export class ShiftRepository {
 
             return count;
         });
+    }
+
+    /**
+     * Runs `work` in one transaction holding the week's lock, so the week can't change under it
+     * from another copy, approve or saved draft. Anything `work` throws rolls every write back.
+     */
+    static async withScheduleLock<T>(branchId: number, weekStart: Date, work: (tx: ShiftClient) => Promise<T>): Promise<T> {
+        const lockKey = weekLockKey(branchId, weekStart);
+
+        return db.$transaction(async (tx) => {
+            // Transaction-scoped: released at commit or rollback, so it can't leak.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+            return work(tx);
+        }, WEEK_LOCK_LIMITS);
     }
 
     private static buildOverlapWhere(query: OverlapQuery | RegisterOverlapQuery): Prisma.ShiftWhereInput {
@@ -161,9 +185,10 @@ export class ShiftRepository {
     static async createShift(
         data: CreateShiftInput,
         span: { startTime: Date; endTime: Date },
+        client: ShiftClient = db,
     ): Promise<ShiftView> {
         try {
-            const shift = await db.shift.create({
+            const shift = await client.shift.create({
                 data: {
                     userId: data.user_id,
                     roleId: data.role_id,
@@ -193,9 +218,9 @@ export class ShiftRepository {
      * Prisma drops `undefined` keys, so an absent field is left as it stands and only
      * `register_id: null` clears anything.
      */
-    static async updateShift(shiftId: number, data: UpdateShiftInput): Promise<ShiftView> {
+    static async updateShift(shiftId: number, data: UpdateShiftInput, client: ShiftClient = db): Promise<ShiftView> {
         try {
-            const shift = await db.shift.update({
+            const shift = await client.shift.update({
                 where: { shiftId },
                 data: {
                     userId: data.user_id,
@@ -217,9 +242,9 @@ export class ShiftRepository {
         }
     }
 
-    static async deleteShift(shiftId: number): Promise<void> {
+    static async deleteShift(shiftId: number, client: ShiftClient = db): Promise<void> {
         try {
-            await db.shift.delete({
+            await client.shift.delete({
                 where: { shiftId },
             });
         } catch (error: unknown) {

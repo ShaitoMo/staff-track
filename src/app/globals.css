@@ -142,6 +142,10 @@
   html {
     @apply font-sans;
   }
+  /* the page around a schedule draft with unsaved changes (useLockOutside): still in view, out of reach */
+  [data-edit-locked] {
+    @apply opacity-50 transition-opacity;
+  }
 }
 
 /* Printing (the schedule's Print or save PDF): a week reads across, so landscape, on plain white

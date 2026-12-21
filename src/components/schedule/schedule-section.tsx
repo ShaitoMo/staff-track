@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { AlertCircleIcon, CircleCheckIcon } from "lucide-react";
+import { AlertCircleIcon } from "lucide-react";
 import { AutoFillButton, AutoFillNotice } from "@/components/schedule/auto-fill-button";
-import { CopyWeekButton, ScheduleGrid } from "@/components/schedule/schedule-grid";
+import { CoverageSummary } from "@/components/schedule/coverage-summary";
+import { ScheduleEditor } from "@/components/schedule/schedule-editor";
+import { CopyWeekButton } from "@/components/schedule/schedule-grid";
 import { ScheduleRoster } from "@/components/schedule/schedule-roster";
 import { WeekNav } from "@/components/layout/week-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,19 +16,7 @@ import { ApiError } from "@/lib/api-client";
 import { fetchApi } from "@/lib/api-server";
 import { addDays, formatDay, formatWeekRange, mondayOf, sortPeriods, weekDates } from "@/lib/coverage-rows";
 import { todayDateString } from "@/lib/instance-rows";
-import {
-    buildOpenRegisterRows,
-    buildRoleRows,
-    indexWeek,
-    NEEDS_DOT,
-    OtherShift,
-    rolesOnRegisters,
-    slotsForClient,
-    summarizeWeek,
-    toOtherShifts,
-    toStaff,
-    WeekSummary,
-} from "@/lib/schedule-grid";
+import { buildRoleRows, indexWeek, NEEDS_DOT, OtherShift, summarizeWeek, toOtherShifts } from "@/lib/schedule-grid";
 import { CoverageRequirementView } from "@/types/coverage-requirement";
 import { Register } from "@/types/register";
 import { Role } from "@/types/role";
@@ -34,25 +24,6 @@ import { ShiftView } from "@/types/shift";
 import { ShiftPeriodView } from "@/types/shift-period";
 import { SafeUser } from "@/types/user";
 import { cn } from "@/lib/utils";
-
-/** The week's missing people in one line, so the "Needs" cells don't have to be counted by eye. */
-function CoverageSummary({ summary, t }: { summary: WeekSummary; t: Dictionary }) {
-    if (summary.shortSlots === 0) {
-        return (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <CircleCheckIcon className="size-4 shrink-0" aria-hidden="true" />
-                {t.schedule.allCovered}
-            </p>
-        );
-    }
-
-    return (
-        <p className="flex items-start gap-2 text-sm">
-            <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
-            <span>{t.schedule.slotsShort(summary.shortSlots, summary.peopleShort)}</span>
-        </p>
-    );
-}
 
 function LegendSwatch({ className }: { className: string }) {
     return <span aria-hidden="true" className={cn("h-3 w-5 shrink-0 rounded-sm border", className)} />;
@@ -131,13 +102,20 @@ export async function ScheduleSection({
     const sortedPeriods = sortPeriods(periods);
     // One pass over the week, shared by every builder below.
     const week = indexWeek(shifts, users, registers);
-    const staff = toStaff(users);
-    // editing gives every role the branch has people for a row, so there is always somewhere to add them
-    const roleRows = buildRoleRows(shifts, week, roles, sortedPeriods, requirements, weekStart, editing ? staff.flatMap((member) => member.roleIds) : []);
-    const openRegisterRows = buildOpenRegisterRows(week, registers, sortedPeriods, weekStart);
+    // the roster's; the editing grid works its own out from the draft
+    const roleRows = buildRoleRows(shifts, week, roles, sortedPeriods, requirements, weekStart);
     const otherShifts = toOtherShifts(shifts, week, sortedPeriods);
     const summary = summarizeWeek(roleRows);
     const today = todayDateString();
+    const requirementsNote = requirements.length === 0 ? (
+        <p className="text-sm text-muted-foreground print:hidden">
+            {t.schedule.noRequirements(
+                <Link href={`/roles?branch=${branchId}`} className="font-medium text-primary underline-offset-4 hover:underline">
+                    {t.schedule.rolesLink}
+                </Link>,
+            )}
+        </p>
+    ) : null;
     // auto-fill only fills days not yet over, so a past week doesn't offer it
     const autoFill = weekEnd >= today
         ? <AutoFillButton key={weekStart} branchId={branchId} weekStart={weekStart} periods={sortedPeriods} roles={roles} />
@@ -208,43 +186,36 @@ export async function ScheduleSection({
             {toolbar}
             {/* paper carries no week nav, so it says which week it is */}
             <p className="hidden text-sm font-medium print:-mt-2 print:block">{t.schedule.weekOf(formatWeekRange(weekStart, locale))}</p>
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 print:hidden">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <CoverageSummary summary={summary} t={t} />
-                    {/* the roster offers the fix where the shortfall is named; editing has it in the toolbar */}
-                    {!editing && summary.shortSlots > 0 ? autoFill : null}
-                </div>
-                {editing ? <GridLegend t={t} /> : null}
-            </div>
-            {requirements.length === 0 ? (
-                <p className="text-sm text-muted-foreground print:hidden">
-                    {t.schedule.noRequirements(
-                        <Link href={`/roles?branch=${branchId}`} className="font-medium text-primary underline-offset-4 hover:underline">
-                            {t.schedule.rolesLink}
-                        </Link>,
-                    )}
-                </p>
-            ) : null}
             {editing ? (
-                <ScheduleGrid
+                <ScheduleEditor
                     branchId={branchId}
-                    dates={weekDates(weekStart)}
+                    weekStart={weekStart}
                     today={today}
-                    roleRows={roleRows}
                     periods={sortedPeriods}
-                    openRegisterRows={openRegisterRows}
-                    hasRegisters={registers.length > 0}
-                    registerRoleIds={rolesOnRegisters(shifts)}
-                    staff={staff}
-                    slots={slotsForClient(week)}
-                />
+                    roles={roles}
+                    requirements={requirements}
+                    registers={registers}
+                    users={users}
+                    shifts={shifts}
+                    legend={<GridLegend t={t} />}
+                >
+                    {requirementsNote}
+                </ScheduleEditor>
             ) : (
-                <ScheduleRoster
-                    dates={weekDates(weekStart)}
-                    today={today}
-                    roleRows={roleRows}
-                    periods={sortedPeriods}
-                />
+                <>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+                        <CoverageSummary summary={summary} t={t} />
+                        {/* the roster offers the fix where the shortfall is named; editing has it in the toolbar */}
+                        {summary.shortSlots > 0 ? autoFill : null}
+                    </div>
+                    {requirementsNote}
+                    <ScheduleRoster
+                        dates={weekDates(weekStart)}
+                        today={today}
+                        roleRows={roleRows}
+                        periods={sortedPeriods}
+                    />
+                </>
             )}
             <OtherShiftsTable shifts={otherShifts} t={t} locale={locale} />
         </div>
