@@ -52,7 +52,7 @@ export const schedule: typeof enSchedule = {
     draftClean: "تبقى التغييرات في هذه الصفحة حتى تحفظها.",
     draftDirty: "توجد تغييرات غير محفوظة. احفظها أو تجاهلها قبل القيام بأي شيء آخر.",
     saveChanges: words.saveChanges,
-    saveStopped: (reason) => `توقّف الحفظ: ${reason} التغييرات التي لا تزال ظاهرة هنا لم تُحفظ بعد.`,
+    saveRefused: (reason) => `لم يُحفظ أي شيء: ${reason} لا تزال تغييراتك هنا لتصحيحها أو حفظها من جديد أو تجاهلها.`,
     add: "إضافة",
     addTo: (where) => `إضافة شخص إلى ${where}`,
     onRegister: (name) => `على ${isolate(name)}`,

@@ -7,6 +7,8 @@ jest.mock('@/repository/shift-repository', () => ({
         getShiftById: jest.fn(),
         createShift: jest.fn(),
         updateShift: jest.fn(),
+        deleteShift: jest.fn(),
+        withScheduleLock: jest.fn(),
     },
 }));
 jest.mock('@/repository/user-branch-repository', () => ({
@@ -19,10 +21,10 @@ jest.mock('@/repository/user-repository', () => ({
     UserRepository: { getAllUsers: jest.fn(), getUserById: jest.fn() },
 }));
 jest.mock('@/repository/shift-period-repository', () => ({
-    ShiftPeriodRepository: { getPeriodsByBranch: jest.fn() },
+    ShiftPeriodRepository: { getPeriodsByBranch: jest.fn(), assertAtBranch: jest.fn() },
 }));
 jest.mock('@/repository/register-repository', () => ({
-    RegisterRepository: { getRegistersByBranch: jest.fn() },
+    RegisterRepository: { getRegistersByBranch: jest.fn(), getRegisterById: jest.fn() },
 }));
 
 import { ShiftService } from '@/services/shift-service';
@@ -37,6 +39,8 @@ import { ShiftOverlapError } from '@/exceptions/shift-overlap-error';
 import { RegisterOverlapError } from '@/exceptions/register-overlap-error';
 import { RoleNotHeldError } from '@/exceptions/role-not-held-error';
 import { UserBranchRepository } from '@/repository/user-branch-repository';
+import { UserNotAtBranchError } from '@/exceptions/user-not-at-branch-error';
+import { ShiftNotFoundError } from '@/exceptions/shift-not-found-error';
 
 const getOverlappingShifts = ShiftRepository.getOverlappingShifts as jest.MockedFunction<
     typeof ShiftRepository.getOverlappingShifts
@@ -103,7 +107,8 @@ describe('assertNoDoubleBooking', () => {
 
         await assertNoDoubleBooking(QUERY);
 
-        expect(getOverlappingShifts).toHaveBeenCalledWith(QUERY);
+        // no connection given: the shared one, outside any transaction
+        expect(getOverlappingShifts).toHaveBeenCalledWith(QUERY, undefined);
     });
 });
 
@@ -114,7 +119,7 @@ describe('assertRegisterFree', () => {
         getOverlappingShifts.mockResolvedValue([{ shift_id: 1 } as ShiftView]);
 
         await expect(assertRegisterFree(4, SPAN)).rejects.toThrow(RegisterOverlapError);
-        expect(getOverlappingShifts).toHaveBeenCalledWith({ registerId: 4, ...SPAN });
+        expect(getOverlappingShifts).toHaveBeenCalledWith({ registerId: 4, ...SPAN }, undefined);
     });
 
     it('passes when the register is free', async () => {
@@ -411,5 +416,111 @@ describe('copyWeek', () => {
 
         await expect(copy()).resolves.toEqual({ created: 0, skipped: 2 });
         expect(copyIntoWeek).not.toHaveBeenCalled();
+    });
+});
+
+describe('saveScheduleDraft — the grid draft, all or nothing', () => {
+    const TX = { inTransaction: true } as unknown as Parameters<Parameters<typeof ShiftRepository.withScheduleLock>[2]>[0];
+    const withScheduleLock = ShiftRepository.withScheduleLock as jest.MockedFunction<typeof ShiftRepository.withScheduleLock>;
+    const deleteShiftRow = ShiftRepository.deleteShift as jest.MockedFunction<typeof ShiftRepository.deleteShift>;
+    const assertPeriodAtBranch = ShiftPeriodRepository.assertAtBranch as jest.MockedFunction<typeof ShiftPeriodRepository.assertAtBranch>;
+    const getRegisterById = RegisterRepository.getRegisterById as jest.MockedFunction<typeof RegisterRepository.getRegisterById>;
+
+    const WEEK = new Date('2026-09-28T00:00:00Z');
+    const saved = (shift_id: number, branch_id = 1) => ({
+        shift_id,
+        user_id: 7,
+        role_id: 3,
+        branch_id,
+        register_id: 4,
+        period_id: 10,
+        shift_date: '2026-09-29',
+        start_time: '08:00',
+        end_time: '16:00',
+    }) as ShiftView;
+    const addNour = {
+        kind: 'add' as const,
+        ref: -1,
+        user_id: 7,
+        role_id: 3,
+        period_id: 10,
+        shift_date: new Date('2026-09-30T00:00:00Z'),
+        register_id: 4,
+    };
+    const save = (changes: Parameters<typeof ShiftService.saveScheduleDraft>[0]['changes']) =>
+        ShiftService.saveScheduleDraft({ branch_id: 1, week_start: WEEK, changes, created_by: 9 });
+
+    beforeEach(() => {
+        withScheduleLock.mockImplementation(async (_branchId, _weekStart, work) => work(TX));
+        getUserBranches.mockResolvedValue([{ userId: 7, branchId: 1 }] as Awaited<ReturnType<typeof getUserBranches>>);
+        getUserById.mockResolvedValue({ userId: 7, roleIds: [3], isActive: true } as SafeUser);
+        getRegisterById.mockResolvedValue({ registerId: 4, branchId: 1, name: 'Register 1' });
+        assertPeriodAtBranch.mockResolvedValue({
+            defaultStart: new Date('1970-01-01T08:00:00Z'),
+            defaultEnd: new Date('1970-01-01T16:00:00Z'),
+        } as Awaited<ReturnType<typeof ShiftPeriodRepository.assertAtBranch>>);
+        getOverlappingShifts.mockResolvedValue([]);
+        createShiftRow.mockResolvedValue(saved(100));
+    });
+
+    it('writes every change inside the one locked transaction, a later change finding a drafted shift by its new id', async () => {
+        getShiftById.mockImplementation(async (id) => saved(id));
+
+        await save([{ kind: 'remove', shift_id: 5 }, addNour, { kind: 'move', shift_id: -1, register_id: null }]);
+
+        expect(withScheduleLock).toHaveBeenCalledWith(1, WEEK, expect.any(Function));
+        expect(deleteShiftRow).toHaveBeenCalledWith(5, TX);
+        expect(createShiftRow).toHaveBeenCalledWith(
+            expect.objectContaining({ user_id: 7, branch_id: 1, period_id: 10, register_id: 4, created_by: 9 }),
+            { startTime: new Date('1970-01-01T08:00:00Z'), endTime: new Date('1970-01-01T16:00:00Z') },
+            TX,
+        );
+        expect(updateShiftRow).toHaveBeenCalledWith(100, { register_id: null }, TX);
+        expect(deleteShiftRow.mock.invocationCallOrder[0]).toBeLessThan(createShiftRow.mock.invocationCallOrder[0]);
+    });
+
+    it('checks each step against the week as the earlier steps left it, inside the transaction', async () => {
+        await save([addNour]);
+
+        expect(getOverlappingShifts).toHaveBeenCalledWith(expect.objectContaining({ userId: 7 }), TX);
+        expect(getOverlappingShifts).toHaveBeenCalledWith(expect.objectContaining({ registerId: 4 }), TX);
+    });
+
+    it('lets a refusal partway escape the transaction, so it rolls back, and goes no further', async () => {
+        getShiftById.mockImplementation(async (id) => saved(id));
+        getOverlappingShifts.mockResolvedValueOnce([]).mockResolvedValueOnce([saved(6)]);
+
+        await expect(save([addNour, { kind: 'remove', shift_id: 5 }])).rejects.toThrow(RegisterOverlapError);
+        expect(deleteShiftRow).not.toHaveBeenCalled();
+    });
+
+    it('refuses a person who does not work at the branch before taking the lock', async () => {
+        getUserBranches.mockResolvedValue([]);
+
+        await expect(save([addNour])).rejects.toThrow(UserNotAtBranchError);
+        expect(withScheduleLock).not.toHaveBeenCalled();
+    });
+
+    it('treats removing or moving a shift deleted meanwhile as already done', async () => {
+        getShiftById.mockResolvedValue(null);
+
+        await expect(save([{ kind: 'remove', shift_id: 5 }, { kind: 'move', shift_id: 6, register_id: 4 }])).resolves.toBeUndefined();
+        expect(deleteShiftRow).not.toHaveBeenCalled();
+        expect(updateShiftRow).not.toHaveBeenCalled();
+    });
+
+    it("refuses touching another branch's shift", async () => {
+        getShiftById.mockResolvedValue(saved(5, 2));
+
+        await expect(save([{ kind: 'remove', shift_id: 5 }])).rejects.toThrow(ShiftNotFoundError);
+        expect(deleteShiftRow).not.toHaveBeenCalled();
+    });
+
+    it("checks a moved shift's new register is free, leaving the shift itself out", async () => {
+        getShiftById.mockResolvedValue(saved(5));
+
+        await save([{ kind: 'move', shift_id: 5, register_id: 4 }]);
+
+        expect(getOverlappingShifts).toHaveBeenCalledWith(expect.objectContaining({ registerId: 4, excludeShiftId: 5 }), TX);
     });
 });

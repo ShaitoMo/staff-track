@@ -1,4 +1,4 @@
-import { CreateShiftSchema, UpdateShiftSchema } from '@/types/shift';
+import { CreateShiftSchema, SaveScheduleDraftSchema, UpdateShiftSchema } from '@/types/shift';
 
 const accepts = (result: { success: boolean }) => result.success;
 
@@ -62,5 +62,29 @@ describe('UpdateShiftSchema — start_time and end_time must be sent together', 
 
         expect(accepts(result)).toBe(false);
         expect(result.error?.issues.map((issue) => issue.path.join('.'))).toContain('end_time');
+    });
+});
+
+describe('SaveScheduleDraftSchema — one branch week, in order', () => {
+    const add = { kind: 'add', ref: -1, user_id: 1, role_id: 4, period_id: 10, shift_date: '2026-09-30', register_id: null };
+    const draft = (changes: unknown[]) => ({ branch_id: 2, week_start: '2026-09-28', changes });
+
+    it('accepts adds, removals and register moves together', () => {
+        const result = SaveScheduleDraftSchema.safeParse(
+            draft([add, { kind: 'remove', shift_id: 5 }, { kind: 'move', shift_id: -1, register_id: 3 }]),
+        );
+
+        expect(result.success).toBe(true);
+    });
+
+    it('refuses an add outside the week, naming it', () => {
+        const result = SaveScheduleDraftSchema.safeParse(draft([add, { ...add, ref: -2, shift_date: '2026-10-05' }]));
+
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['changes.1.shift_date']);
+    });
+
+    it('refuses an empty draft', () => {
+        expect(accepts(SaveScheduleDraftSchema.safeParse(draft([])))).toBe(false);
     });
 });

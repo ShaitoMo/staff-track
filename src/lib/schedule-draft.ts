@@ -11,8 +11,8 @@ export interface NewShift {
 }
 
 /**
- * One unsaved edit to the schedule grid, kept in the order it was made so Save can replay them:
- * each was allowed against the week as it stood then. A shift the draft adds goes by a negative
+ * One unsaved edit to the schedule grid, kept in the order it was made so the server can replay
+ * them in one transaction: each was allowed against the week as it stood then. A shift the draft adds goes by a negative
  * stand-in id until Save creates it, so later edits point at it the same way as at a saved shift.
  */
 export type DraftChange =
@@ -62,42 +62,26 @@ export function applyDraft(saved: ShiftView[], draft: DraftChange[]): ShiftView[
     return shifts;
 }
 
-/** The three writes Save makes; `create` answers with the new shift's id. */
-export interface DraftApi {
-    create(shift: NewShift): Promise<number>;
-    remove(shiftId: number): Promise<void>;
-    move(shiftId: number, registerId: number | null): Promise<void>;
-}
+/** One edit as POST /api/shifts/batch takes it; the branch goes once, with the week, not per add. */
+export type WireChange =
+    | ({ kind: "add"; ref: number } & Omit<NewShift, "branch_id">)
+    | { kind: "remove"; shift_id: number }
+    | { kind: "move"; shift_id: number; register_id: number | null };
 
-/**
- * Replays the draft in order, one request at a time. There is no batch write, so a refusal partway
- * leaves the edits before it saved: Save stops there and hands back the rest, its stand-in ids
- * swapped for the shifts now created, to stay on the grid for another try or Discard.
- */
-export async function saveDraft(draft: DraftChange[], api: DraftApi): Promise<{ unsaved: DraftChange[]; error: unknown }> {
-    const created = new Map<number, number>();
-    const real = (shiftId: number) => created.get(shiftId) ?? shiftId;
-
-    for (const [index, change] of draft.entries()) {
-        try {
-            switch (change.kind) {
-                case "add":
-                    created.set(change.shiftId, await api.create(change.shift));
-                    break;
-                case "remove":
-                    await api.remove(real(change.shiftId));
-                    break;
-                case "move":
-                    await api.move(real(change.shiftId), change.registerId);
-                    break;
+/** The draft as Save sends it: in order, a drafted shift known by its stand-in id, which the server maps to the row it creates. */
+export function toWire(draft: DraftChange[]): WireChange[] {
+    return draft.map((change): WireChange => {
+        switch (change.kind) {
+            case "add": {
+                const { user_id, role_id, period_id, shift_date, register_id } = change.shift;
+                return { kind: "add", ref: change.shiftId, user_id, role_id, period_id, shift_date, register_id };
             }
-        } catch (error) {
-            const unsaved = draft.slice(index).map((rest) => ({ ...rest, shiftId: real(rest.shiftId) }));
-            return { unsaved, error };
+            case "remove":
+                return { kind: "remove", shift_id: change.shiftId };
+            case "move":
+                return { kind: "move", shift_id: change.shiftId, register_id: change.registerId };
         }
-    }
-
-    return { unsaved: [], error: null };
+    });
 }
 
 const NOT_SAVED = new Date(0);

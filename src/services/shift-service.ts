@@ -1,4 +1,4 @@
-import { ShiftRepository, ShiftFilters, OverlapQuery, RegisterOverlapQuery, NewShiftRow } from '@/repository/shift-repository'
+import { ShiftRepository, ShiftFilters, OverlapQuery, RegisterOverlapQuery, NewShiftRow, ShiftClient } from '@/repository/shift-repository'
 import { ShiftPeriodRepository } from '@/repository/shift-period-repository'
 import { UserRepository } from '@/repository/user-repository'
 import { BranchRepository } from '@/repository/branch-repository'
@@ -10,6 +10,7 @@ import {
     CopyWeekInput,
     CopyWeekResult,
     CreateShiftInput,
+    SaveScheduleDraftInput,
     ShiftFiltersInput,
     ShiftView,
     UpdateShiftInput,
@@ -160,6 +161,71 @@ export class ShiftService {
 
     static async deleteShift(shiftId: number): Promise<void> {
         return ShiftRepository.deleteShift(shiftId)
+    }
+
+    /**
+     * Saves the schedule grid's draft: every change or none. What can't change while saving (who
+     * works at the branch and holds which role, which registers and periods stand there) is checked
+     * first. Then one transaction, under the week's lock, replays the changes in the order made,
+     * each checked against the week as the earlier ones left it, since each was allowed against that
+     * week in the draft. Any refusal escapes the transaction and rolls it all back.
+     *
+     * Removing or moving a shift someone deleted meanwhile counts as done, so it can't block the
+     * rest. A shift at another branch is refused as not found: the caller's access is to this one.
+     */
+    static async saveScheduleDraft(data: SaveScheduleDraftInput & { created_by: number }): Promise<void> {
+        const branchId = data.branch_id
+        await BranchRepository.assertExists(branchId)
+
+        const spans = new Map<number, { startTime: Date; endTime: Date }>()
+        for (const change of data.changes) {
+            if (change.kind === 'add') {
+                await ShiftService.assertUserWorksAtBranch(change.user_id, branchId)
+                await ShiftService.assertHoldsRole(change.user_id, change.role_id)
+                const period = await ShiftPeriodRepository.assertAtBranch(change.period_id, branchId)
+                spans.set(change.ref, { startTime: period.defaultStart, endTime: period.defaultEnd })
+            }
+            if (change.kind !== 'remove') {
+                await ShiftService.assertRegisterAtBranch(change.register_id, branchId)
+            }
+        }
+
+        await ShiftRepository.withScheduleLock(branchId, data.week_start, async (tx) => {
+            const created = new Map<number, number>()
+            const real = (shiftId: number) => created.get(shiftId) ?? shiftId
+
+            for (const change of data.changes) {
+                if (change.kind === 'add') {
+                    const span = spans.get(change.ref)!
+                    const slot = { shiftDate: change.shift_date, ...span }
+                    await ShiftService.assertNoDoubleBooking({ userId: change.user_id, ...slot }, tx)
+                    await ShiftService.assertRegisterFree(change.register_id, slot, tx)
+                    const shift = await ShiftRepository.createShift(
+                        { ...change, branch_id: branchId, created_by: data.created_by },
+                        span,
+                        tx,
+                    )
+                    created.set(change.ref, shift.shift_id)
+                    continue
+                }
+
+                const shiftId = real(change.shift_id)
+                const before = await ShiftRepository.getShiftById(shiftId, tx)
+                if (!before) continue
+                if (before.branch_id !== branchId) throw new ShiftNotFoundError()
+
+                if (change.kind === 'remove') {
+                    await ShiftRepository.deleteShift(shiftId, tx)
+                } else {
+                    await ShiftService.assertRegisterFree(
+                        change.register_id,
+                        { ...ShiftService.mergeSpan(before, {}), excludeShiftId: shiftId },
+                        tx,
+                    )
+                    await ShiftRepository.updateShift(shiftId, { register_id: change.register_id }, tx)
+                }
+            }
+        })
     }
 
     /**
@@ -355,8 +421,8 @@ export class ShiftService {
      * so two racing requests can both insert; closing that needs a Postgres exclusion constraint on
      * (user_id, shift_date, timespan), which the schema doesn't have yet.
      */
-    private static async assertNoDoubleBooking(query: OverlapQuery): Promise<void> {
-        const overlapping = await ShiftRepository.getOverlappingShifts(query)
+    private static async assertNoDoubleBooking(query: OverlapQuery, client?: ShiftClient): Promise<void> {
+        const overlapping = await ShiftRepository.getOverlappingShifts(query, client)
 
         if (overlapping.length > 0) {
             throw new ShiftOverlapError()
@@ -371,12 +437,13 @@ export class ShiftService {
     private static async assertRegisterFree(
         registerId: number | null | undefined,
         span: Omit<RegisterOverlapQuery, 'registerId'>,
+        client?: ShiftClient,
     ): Promise<void> {
         if (registerId === null || registerId === undefined) {
             return
         }
 
-        const overlapping = await ShiftRepository.getOverlappingShifts({ registerId, ...span })
+        const overlapping = await ShiftRepository.getOverlappingShifts({ registerId, ...span }, client)
 
         if (overlapping.length > 0) {
             throw new RegisterOverlapError()

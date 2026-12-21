@@ -55,7 +55,7 @@ export const schedule = {
     draftClean: "Changes stay on this page until you save them.",
     draftDirty: "Unsaved changes. Save or discard them before doing anything else.",
     saveChanges: words.saveChanges,
-    saveStopped: (reason: string) => `Saving stopped: ${reason} The changes still shown here aren't saved yet.`,
+    saveRefused: (reason: string) => `Nothing was saved: ${reason} Your changes are still here to fix, save again, or discard.`,
     add: "Add",
     addTo: (where: string) => `Add a person to ${where}`,
     onRegister: (name: string) => `On ${isolate(name)}`,

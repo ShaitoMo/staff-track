@@ -1,4 +1,4 @@
-import { addToDraft, applyDraft, DraftApi, DraftChange, EMPTY_DRAFT, moveInDraft, removeFromDraft, saveDraft } from '@/lib/schedule-draft';
+import { addToDraft, applyDraft, DraftChange, EMPTY_DRAFT, moveInDraft, removeFromDraft, toWire } from '@/lib/schedule-draft';
 import { ShiftView } from '@/types/shift';
 
 const WHEN = new Date('2026-09-01T00:00:00Z');
@@ -73,50 +73,17 @@ describe('removeFromDraft', () => {
     });
 });
 
-/** Records each call the way Save makes it; creates answer with ids from 100 up; `failOn` rejects that call. */
-function fakeApi(failOn?: string) {
-    const calls: string[] = [];
-    let nextId = 100;
-    const record = async (call: string) => {
-        calls.push(call);
-        if (call === failOn) throw new Error('Register taken');
-    };
-    const api: DraftApi = {
-        create: async (shift) => {
-            await record(`create ${shift.user_id}`);
-            return nextId++;
-        },
-        remove: (shiftId) => record(`remove ${shiftId}`),
-        move: (shiftId, registerId) => record(`move ${shiftId} to ${registerId}`),
-    };
-    return { api, calls };
-}
-
-describe('saveDraft', () => {
-    it('sends every edit in the order it was made, with a drafted shift known by its new id', async () => {
+describe('toWire', () => {
+    it('sends the edits in the order made, a drafted shift known by its ref', () => {
         let draft = removeFromDraft(EMPTY_DRAFT, 1);
         draft = addToDraft(draft, newCashier);
-        draft = moveInDraft(draft, applyDraft([], draft)[0].shift_id, 6);
-        const { api, calls } = fakeApi();
-
-        expect(await saveDraft(draft, api)).toEqual({ unsaved: [], error: null });
-        expect(calls).toEqual(['remove 1', 'create 7', 'move 100 to 6']);
-    });
-
-    it('stops at the first refusal and hands back what is still unsaved, pointing at shifts that now exist', async () => {
-        let draft = addToDraft(EMPTY_DRAFT, newCashier);
         const drafted = applyDraft([], draft)[0].shift_id;
-        draft = moveInDraft(draft, 2, 5);
         draft = moveInDraft(draft, drafted, null);
-        const { api, calls } = fakeApi('move 2 to 5');
 
-        const result = await saveDraft(draft, api);
-
-        expect(calls).toEqual(['create 7', 'move 2 to 5']);
-        expect(result.error).toEqual(new Error('Register taken'));
-        expect(result.unsaved).toEqual([
-            { kind: 'move', shiftId: 2, registerId: 5 },
-            { kind: 'move', shiftId: 100, registerId: null },
+        expect(toWire(draft)).toEqual([
+            { kind: 'remove', shift_id: 1 },
+            { kind: 'add', ref: drafted, user_id: 7, role_id: 1, period_id: 10, shift_date: '2026-09-29', register_id: 5 },
+            { kind: 'move', shift_id: drafted, register_id: null },
         ]);
     });
 });

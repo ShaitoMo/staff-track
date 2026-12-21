@@ -11,8 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/client";
-import { ApiError } from "@/lib/api-client";
-import { createShift, deleteShift, setShiftRegister } from "@/lib/api/shifts";
+import { saveScheduleDraft } from "@/lib/api/shifts";
 import { weekDates } from "@/lib/coverage-rows";
 import { translateError } from "@/lib/error-messages";
 import {
@@ -24,7 +23,7 @@ import {
     summarizeWeek,
     toStaff,
 } from "@/lib/schedule-grid";
-import { addToDraft, applyDraft, DraftApi, DraftChange, EMPTY_DRAFT, moveInDraft, removeFromDraft, saveDraft } from "@/lib/schedule-draft";
+import { addToDraft, applyDraft, DraftChange, EMPTY_DRAFT, moveInDraft, removeFromDraft, toWire } from "@/lib/schedule-draft";
 import { TOUCH_HEIGHT } from "@/lib/touch";
 import { CoverageRequirementView } from "@/types/coverage-requirement";
 import { Register } from "@/types/register";
@@ -33,21 +32,9 @@ import { ShiftView } from "@/types/shift";
 import { ShiftPeriodView } from "@/types/shift-period";
 import { SafeUser } from "@/types/user";
 
-/** A shift someone else deleted meanwhile: removing it is already done, and moving it is moot. */
-function unlessGone(error: unknown): void {
-    if (!(error instanceof ApiError && error.status === 404)) throw error;
-}
-
-// left in the draft, a change to a vanished shift would refuse every Save, and only Discard (losing the rest) would end it
-const api: DraftApi = {
-    create: ({ register_id, ...shift }) => createShift({ ...shift, ...(register_id !== null && { register_id }) }),
-    remove: (shiftId) => deleteShift(shiftId).catch(unlessGone),
-    move: (shiftId, registerId) => setShiftRegister(shiftId, registerId).catch(unlessGone),
-};
-
 /**
  * One branch's week in edit mode. Edits collect in a draft that the grid and the coverage line are
- * worked out from, and only Save writes them. While the draft holds anything, the rest of the page
+ * worked out from, and only Save writes them, all in one request that saves every change or none. While the draft holds anything, the rest of the page
  * (sidebar, top bar, week nav, Auto-fill, Copy week, other branches) is out of reach until it is
  * saved or discarded; leaving the tab or pressing Back asks first.
  */
@@ -115,11 +102,18 @@ export function ScheduleEditor({
     function save() {
         setSaveError(null);
         startSaving(async () => {
-            const { unsaved, error } = await saveDraft(draft, api);
+            try {
+                await saveScheduleDraft(branchId, weekStart, toWire(draft));
+            } catch (error) {
+                // nothing was written, so the whole draft stays to fix, retry or discard; the week is
+                // fetched again, since a refusal usually means it changed, so the clash shows on the grid
+                setSaveError(t.schedule.saveRefused(translateError(error, t.errors).formMessage));
+                startSaving(() => router.refresh());
+                return;
+            }
             // in a transition, so the emptied draft and the saved week arrive together, without a flash of the old one
             startSaving(() => {
-                setDraft(unsaved);
-                if (error !== null) setSaveError(t.schedule.saveStopped(translateError(error, t.errors).formMessage));
+                setDraft(EMPTY_DRAFT);
                 router.refresh();
             });
         });
