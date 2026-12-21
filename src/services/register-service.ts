@@ -2,11 +2,13 @@ import { BranchRepository } from '@/repository/branch-repository'
 import { RegisterRepository } from '@/repository/register-repository'
 import { RegisterNotFoundError } from '@/exceptions/register-not-found-error'
 import { CreateRegisterInput, Register, UpdateRegisterInput } from '@/types/register'
+import { byRegisterName } from '@/lib/register-order'
 
 export class RegisterService {
     static async getRegistersByBranch(branchId: number): Promise<Register[]> {
         await BranchRepository.assertExists(branchId)
-        return RegisterRepository.getRegistersByBranch(branchId)
+        const registers = await RegisterRepository.getRegistersByBranch(branchId)
+        return registers.toSorted(byRegisterName)
     }
 
     static async createRegister(data: CreateRegisterInput): Promise<Register> {

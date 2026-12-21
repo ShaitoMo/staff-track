@@ -1,6 +1,7 @@
 import { weekDates } from "@/lib/coverage-rows";
 import { CoverageRequirementView } from "@/types/coverage-requirement";
 import { Register } from "@/types/register";
+import { byRegisterName } from "@/lib/register-order";
 import { Role } from "@/types/role";
 import { ShiftView } from "@/types/shift";
 import { ShiftPeriodView } from "@/types/shift-period";
@@ -191,7 +192,7 @@ export function buildOpenRegisterRows(
 ): OpenRegisterRow[] {
     const dates = weekDates(weekStart);
     const { slots } = week;
-    const sortedRegisters = registers.toSorted((a, b) => a.name.localeCompare(b.name));
+    const sortedRegisters = registers.toSorted(byRegisterName);
 
     return periods.map((period) => ({
         periodId: period.periodId,
