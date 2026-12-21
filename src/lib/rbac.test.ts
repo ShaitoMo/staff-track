@@ -7,10 +7,11 @@ import {
     requireRole,
     requireSelfOrRole,
     requireTaskInstanceAccess,
+    requireUserUpdateAllowed,
 } from '@/lib/rbac'
 import { InsufficientRoleError } from '@/exceptions/insufficient-role-error'
 import { BranchAccessDeniedError } from '@/exceptions/branch-access-denied-error'
-import { ForbiddenError } from '@/exceptions/forbidden-error'
+import { ForbiddenError, SelfRoleChangeError } from '@/exceptions/forbidden-error'
 import { AccessTokenPayload } from '@/types/auth'
 
 // the role-holder rule re-reads the caller; the real service would reach for Prisma
@@ -121,19 +122,19 @@ describe('requireTaskInstanceAccess', () => {
     })
 
     it('lets an active holder of the targeted role through at a branch they work at', async () => {
-        mockedGetUserById.mockResolvedValue({ userId: 7, roleId: 3, isActive: true })
+        mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [3], isActive: true })
 
         await expect(requireTaskInstanceAccess(staff(), instance({ roleId: 3 }))).resolves.toBeUndefined()
     })
 
     it('blocks a user holding a different role', async () => {
-        mockedGetUserById.mockResolvedValue({ userId: 7, roleId: 4, isActive: true })
+        mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [4], isActive: true })
 
         await expect(requireTaskInstanceAccess(staff(), instance({ roleId: 3 }))).rejects.toThrow(ForbiddenError)
     })
 
     it('blocks a deactivated user who holds the role', async () => {
-        mockedGetUserById.mockResolvedValue({ userId: 7, roleId: 3, isActive: false })
+        mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [3], isActive: false })
 
         await expect(requireTaskInstanceAccess(staff(), instance({ roleId: 3 }))).rejects.toThrow(ForbiddenError)
     })
@@ -170,5 +171,19 @@ describe('requireGuideAccess', () => {
 
     it('lets a manager edit, and see hidden things, at their own branch', () => {
         expect(() => requireGuideAccess(user(), hidden, ThingNotFoundError, 'edit')).not.toThrow()
+    })
+})
+
+describe('requireUserUpdateAllowed — roles', () => {
+    it('lets the owner change someone else\'s roles', () => {
+        expect(() => requireUserUpdateAllowed(user({ role: OWNER_ROLE }), 9, { roleIds: [4] })).not.toThrow()
+    })
+
+    it('refuses a manager changing roles', () => {
+        expect(() => requireUserUpdateAllowed(user(), 9, { roleIds: [4] })).toThrow(InsufficientRoleError)
+    })
+
+    it('refuses the owner changing their own roles', () => {
+        expect(() => requireUserUpdateAllowed(user({ role: OWNER_ROLE, userId: 9 }), 9, { roleIds: [4] })).toThrow(SelfRoleChangeError)
     })
 })

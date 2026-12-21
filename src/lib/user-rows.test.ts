@@ -7,6 +7,8 @@ const roles: Role[] = [
     { roleId: 1, name: 'owner' },
     { roleId: 2, name: 'manager' },
     { roleId: 3, name: 'cashier' },
+    { roleId: 4, name: 'cleaner' },
+    { roleId: 5, name: 'butcher' },
 ];
 
 const branches: Branch[] = [
@@ -19,6 +21,7 @@ function user(overrides: Partial<SafeUser> & Pick<SafeUser, 'userId' | 'name' | 
         phone: '555-0000',
         isActive: true,
         createdAt: new Date('2026-01-01'),
+        roleIds: [overrides.roleId],
         ...overrides,
     };
 }
@@ -26,7 +29,7 @@ function user(overrides: Partial<SafeUser> & Pick<SafeUser, 'userId' | 'name' | 
 const chips = { allBranches: 'All branches', noBranch: 'Unassigned' };
 
 describe('buildUserRows', () => {
-    it('resolves the role name from roleId', () => {
+    it('resolves the role name from its id', () => {
         const [row] = buildUserRows(
             [user({ userId: 1, name: 'Alice', roleId: 2 })],
             roles,
@@ -35,10 +38,22 @@ describe('buildUserRows', () => {
             chips,
         );
 
-        expect(row.roleName).toBe('manager');
+        expect(row.roleNames).toEqual(['manager']);
     });
 
-    it('falls back to a placeholder when the roleId has no matching role', () => {
+    it('lists every role held by name, all alike', () => {
+        const [row] = buildUserRows(
+            [user({ userId: 1, name: 'Alice', roleId: 3, roleIds: [3, 4, 5] })],
+            roles,
+            branches,
+            [],
+            chips,
+        );
+
+        expect(row.roleNames).toEqual(['cashier', 'cleaner', 'butcher']);
+    });
+
+    it('falls back to a placeholder for a role id with no matching role', () => {
         const [row] = buildUserRows(
             [user({ userId: 1, name: 'Alice', roleId: 999 })],
             roles,
@@ -47,7 +62,7 @@ describe('buildUserRows', () => {
             chips,
         );
 
-        expect(row.roleName).toBe('#999');
+        expect(row.roleNames).toEqual(['#999']);
     });
 
     it('resolves branch chips from userBranches, including multiple branches', () => {

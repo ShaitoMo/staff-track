@@ -20,9 +20,10 @@ def slot(slot_id, day, role=CASHIER, period=1, needed=1):
 
 
 def person(user_id, role=CASHIER, existing=0, blocked_slots=()):
+    """`role` is one role id, or a list of every role they hold."""
     return {
         "userId": user_id,
-        "roleId": role,
+        "roleIds": role if isinstance(role, list) else [role],
         "existingShifts": existing,
         "blockedSlotIds": list(blocked_slots),
     }
@@ -37,6 +38,19 @@ def test_only_matching_role_is_assigned():
 
     assert response.assignments == []
     assert [(u.slot_id, u.missing) for u in response.unfilled] == [(0, 1)]
+
+
+def test_someone_with_two_roles_fills_a_slot_of_either():
+    response = solve(request([slot(0, MON, role=CASHIER), slot(1, TUE, role=STOCKER)], [person(1, role=[CASHIER, STOCKER])]))
+
+    assert taken(response) == {(0, 1), (1, 1)}
+    assert response.unfilled == []
+
+
+def test_someone_with_two_roles_still_works_one_shift_a_day():
+    response = solve(request([slot(0, MON, role=CASHIER), slot(1, MON, role=STOCKER, period=2)], [person(1, role=[CASHIER, STOCKER])]))
+
+    assert len(taken(response)) == 1
 
 
 def test_one_shift_per_person_per_day_across_periods():
@@ -171,6 +185,13 @@ def test_solves_over_http_in_camel_case(client):
 
     assert res.status_code == 200
     assert res.json() == {"assignments": [{"slotId": 0, "userId": 7}], "unfilled": []}
+
+
+def test_refuses_the_old_single_role_field(client):
+    employee = {"userId": 7, "roleId": CASHIER, "existingShifts": 0, "blockedSlotIds": []}
+    body = {"maxShiftsPerWeek": 6, "slots": [slot(0, MON)], "employees": [employee]}
+
+    assert client.post("/solve", json=body, headers={"X-Scheduler-Secret": "test-secret"}).status_code == 422
 
 
 def test_refuses_unknown_fields(client):

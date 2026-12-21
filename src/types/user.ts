@@ -4,13 +4,19 @@ export const UserValidateSchema = z.object({
     name: z.string().min(3).max(50),
     phone: z.string().min(1),
     password: z.string().min(8).max(100),
-    roleId: z.number().int().positive(),
+    /** Every role they work, all equal; access comes from the strongest one held. */
+    roleIds: z.array(z.number().int().positive()).min(1).max(50),
 })
 
 export type User = z.infer<typeof UserValidateSchema>
 
-export type CreateUserInput = Omit<User, 'password'> & { passwordHash: string }
+/** `roleId` is the one role that decides access, worked out from roleIds by the service. */
+export type CreateUserInput = Omit<User, 'password'> & { passwordHash: string, roleId: number }
 
+/**
+ * `roleId` is read-only and on its way out: the role that decides access (owner, manager or staff).
+ * Everything about the work someone can do reads `roleIds`.
+ */
 export type SafeUser = Omit<CreateUserInput, 'passwordHash'> & { userId: number, isActive: boolean, createdAt: Date }
 
 export const USERS_PAGE_DEFAULT_LIMIT = 50
@@ -30,7 +36,8 @@ export type UserPage = { items: SafeUser[], total: number, page: number, limit: 
 export const UserUpdateSchema = z.object({
     name: z.string().min(3).max(50).optional(),
     phone: z.string().min(1).optional(),
-    roleId: z.number().int().positive().optional(),
+    /** Replaces the whole set of roles. */
+    roleIds: z.array(z.number().int().positive()).min(1).max(50).optional(),
     isActive: z.boolean().optional(),
 }).refine(data => Object.values(data).some(value => value !== undefined), {
     message: 'At least one field must be provided',
@@ -46,3 +53,6 @@ export const UpdatePasswordSchema = z.object({
 })
 
 export type UpdatePasswordInput = z.infer<typeof UpdatePasswordSchema>
+
+/** What the repository writes on update: the request, plus the access role the service works out from roleIds. */
+export type UpdateUserRecord = UpdateUserInput & { roleId?: number }

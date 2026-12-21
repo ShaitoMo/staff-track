@@ -22,6 +22,7 @@ function shift(id: number, startTime: string, endTime: string): ShiftView {
     return {
         shift_id: id,
         user_id: id,
+        role_id: 1,
         branch_id: 1,
         register_id: null,
         period_id: null,

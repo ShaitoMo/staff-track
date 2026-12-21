@@ -7,6 +7,7 @@ import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
 import { RegisterNotFoundError } from '@/exceptions/register-not-found-error'
 import { RegisterNotAtBranchError } from '@/exceptions/register-not-at-branch-error'
 import { UserNotAtBranchError } from '@/exceptions/user-not-at-branch-error'
+import { RoleNotHeldError } from '@/exceptions/role-not-held-error'
 import { ShiftOverlapError } from '@/exceptions/shift-overlap-error'
 import { RegisterOverlapError } from '@/exceptions/register-overlap-error'
 import { ShiftNotFoundError } from '@/exceptions/shift-not-found-error'
@@ -53,10 +54,11 @@ export async function PATCH(
     }
 
     // named one by one, which is also what keeps created_by out of an edit
-    const { user_id, branch_id, register_id, shift_date, start_time, end_time } = body;
+    const { user_id, role_id, branch_id, register_id, shift_date, start_time, end_time } = body;
 
     const validationResult = UpdateShiftSchema.safeParse({
         user_id,
+        role_id,
         branch_id,
         register_id,
         shift_date,
@@ -96,7 +98,8 @@ export async function PATCH(
             error instanceof UserNotFoundError ||
             error instanceof BranchNotFoundError ||
             error instanceof RegisterNotFoundError ||
-            error instanceof UserNotAtBranchError
+            error instanceof UserNotAtBranchError ||
+            error instanceof RoleNotHeldError
         ) {
             return appErrorResponse(error, 400)
         }

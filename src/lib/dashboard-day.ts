@@ -63,7 +63,8 @@ export function branchDay(schedule: BranchScheduleView, date: string, gaps: Cove
             name: group.name,
             staffCount: distinct(group.shifts.map((shift) => shift.user_id)),
             managers: [
-                ...new Set(group.shifts.filter((shift) => shift.role_name === MANAGER_ROLE).map((shift) => shift.user_name)),
+                // whoever holds manager, even on a shift worked as another role
+                ...new Set(group.shifts.filter((shift) => shift.user_role_names.includes(MANAGER_ROLE)).map((shift) => shift.user_name)),
             ].toSorted(),
             // requirements are per named period; custom hours have none
             shortages: group.periodId === null ? [] : shortagesOf(group.periodId),

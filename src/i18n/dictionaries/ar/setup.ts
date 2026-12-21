@@ -50,8 +50,9 @@ export const users: typeof enUsers = {
     phone: words.phone,
     password: words.password,
     access: "الصلاحيات",
-    selectRole: words.selectRole,
     createRoleFirst: "أنشئ دورًا أولًا",
+    roles: words.roles,
+    rolesHint: "اختر كل الأدوار التي يعمل بها. اختيار المدير يمنح صلاحيات المدير.",
     createBranchFirst: "أنشئ فرعًا أولًا",
     machineIdAt: (branch) => `رقم الموظف في جهاز البصمة في ${isolate(branch)} (اختياري)`,
     machineIdPlaceholder: "رقم الموظف في جهاز البصمة (اختياري)",
@@ -64,7 +65,7 @@ export const users: typeof enUsers = {
         name: "يجب أن يكون الاسم بين 3 و50 حرفًا.",
         phone: words.phoneRequired,
         password: "يجب أن تكون كلمة المرور بين 8 و100 حرف.",
-        roleId: "الدور مطلوب.",
+        roleIds: "اختر دورًا واحدًا على الأقل.",
     },
 };
 

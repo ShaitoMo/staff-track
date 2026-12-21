@@ -4,13 +4,19 @@ jest.mock('@/repository/shift-repository', () => ({
         getOverlappingShifts: jest.fn(),
         getShifts: jest.fn(),
         copyIntoWeek: jest.fn(),
+        getShiftById: jest.fn(),
+        createShift: jest.fn(),
+        updateShift: jest.fn(),
     },
+}));
+jest.mock('@/repository/user-branch-repository', () => ({
+    UserBranchRepository: { getUserBranches: jest.fn() },
 }));
 jest.mock('@/repository/branch-repository', () => ({
     BranchRepository: { assertExists: jest.fn() },
 }));
 jest.mock('@/repository/user-repository', () => ({
-    UserRepository: { getAllUsers: jest.fn() },
+    UserRepository: { getAllUsers: jest.fn(), getUserById: jest.fn() },
 }));
 jest.mock('@/repository/shift-period-repository', () => ({
     ShiftPeriodRepository: { getPeriodsByBranch: jest.fn() },
@@ -29,6 +35,8 @@ import { ShiftPeriodView } from '@/types/shift-period';
 import { SafeUser } from '@/types/user';
 import { ShiftOverlapError } from '@/exceptions/shift-overlap-error';
 import { RegisterOverlapError } from '@/exceptions/register-overlap-error';
+import { RoleNotHeldError } from '@/exceptions/role-not-held-error';
+import { UserBranchRepository } from '@/repository/user-branch-repository';
 
 const getOverlappingShifts = ShiftRepository.getOverlappingShifts as jest.MockedFunction<
     typeof ShiftRepository.getOverlappingShifts
@@ -36,6 +44,13 @@ const getOverlappingShifts = ShiftRepository.getOverlappingShifts as jest.Mocked
 const getShifts = ShiftRepository.getShifts as jest.MockedFunction<typeof ShiftRepository.getShifts>;
 const copyIntoWeek = ShiftRepository.copyIntoWeek as jest.MockedFunction<typeof ShiftRepository.copyIntoWeek>;
 const getAllUsers = UserRepository.getAllUsers as jest.MockedFunction<typeof UserRepository.getAllUsers>;
+const getUserById = UserRepository.getUserById as jest.MockedFunction<typeof UserRepository.getUserById>;
+const getShiftById = ShiftRepository.getShiftById as jest.MockedFunction<typeof ShiftRepository.getShiftById>;
+const createShiftRow = ShiftRepository.createShift as jest.MockedFunction<typeof ShiftRepository.createShift>;
+const updateShiftRow = ShiftRepository.updateShift as jest.MockedFunction<typeof ShiftRepository.updateShift>;
+const getUserBranches = UserBranchRepository.getUserBranches as jest.MockedFunction<
+    typeof UserBranchRepository.getUserBranches
+>;
 const getPeriodsByBranch = ShiftPeriodRepository.getPeriodsByBranch as jest.MockedFunction<
     typeof ShiftPeriodRepository.getPeriodsByBranch
 >;
@@ -115,10 +130,83 @@ describe('assertRegisterFree', () => {
     });
 });
 
+describe('the role a shift is worked as', () => {
+    const holder = (userId: number, roleIds: number[]) => ({ userId, roleIds, isActive: true }) as SafeUser;
+    const stored = {
+        shift_id: 1,
+        user_id: 7,
+        role_id: 3,
+        branch_id: 1,
+        register_id: null,
+        period_id: null,
+        shift_date: '2026-08-13',
+        start_time: '09:00',
+        end_time: '17:00',
+    } as ShiftView;
+    const create = (roleId: number) => ShiftService.createShift({
+        user_id: 7,
+        role_id: roleId,
+        branch_id: 1,
+        shift_date: new Date('2026-08-13T00:00:00Z'),
+        start_time: new Date('1970-01-01T09:00:00Z'),
+        end_time: new Date('1970-01-01T17:00:00Z'),
+        created_by: 9,
+    });
+
+    beforeEach(() => {
+        getUserBranches.mockResolvedValue([{ userId: 7, branchId: 1 }] as Awaited<ReturnType<typeof getUserBranches>>);
+        getOverlappingShifts.mockResolvedValue([]);
+        createShiftRow.mockResolvedValue(stored);
+        updateShiftRow.mockResolvedValue(stored);
+        getShiftById.mockResolvedValue(stored);
+    });
+
+    it('schedules someone with two roles as either of them', async () => {
+        getUserById.mockResolvedValue(holder(7, [3, 5]));
+
+        await expect(create(5)).resolves.toBe(stored);
+        await expect(create(3)).resolves.toBe(stored);
+    });
+
+    it('refuses a role the person does not hold, and saves nothing', async () => {
+        getUserById.mockResolvedValue(holder(7, [3]));
+
+        await expect(create(5)).rejects.toThrow(RoleNotHeldError);
+        expect(createShiftRow).not.toHaveBeenCalled();
+    });
+
+    it("refuses handing a shift to someone who doesn't hold its role", async () => {
+        getUserById.mockResolvedValue(holder(8, [5]));
+
+        await expect(ShiftService.updateShift(1, { user_id: 8 })).rejects.toThrow(RoleNotHeldError);
+        expect(updateShiftRow).not.toHaveBeenCalled();
+    });
+
+    it('refuses switching a shift to a role its worker does not hold', async () => {
+        getUserById.mockResolvedValue(holder(7, [3]));
+
+        await expect(ShiftService.updateShift(1, { role_id: 5 })).rejects.toThrow(RoleNotHeldError);
+    });
+
+    it('lets a shift switch to another role its worker holds', async () => {
+        getUserById.mockResolvedValue(holder(7, [3, 5]));
+
+        await expect(ShiftService.updateShift(1, { role_id: 5 })).resolves.toBe(stored);
+        expect(updateShiftRow).toHaveBeenCalledWith(1, { role_id: 5 });
+    });
+
+    it('leaves the role unchecked when neither it nor the worker changes', async () => {
+        await ShiftService.updateShift(1, { register_id: null });
+
+        expect(getUserById).not.toHaveBeenCalled();
+    });
+});
+
 describe('mergeSpan — the span re-checked on an edit', () => {
     const stored: ShiftView = {
         shift_id: 1,
         user_id: 7,
+        role_id: 3,
         branch_id: 1,
         register_id: null,
         period_id: null,
@@ -153,6 +241,7 @@ describe('copyWeek', () => {
     const shift = (overrides: Partial<ShiftView>): ShiftView => ({
         shift_id: 1,
         user_id: 7,
+        role_id: 4,
         branch_id: 1,
         register_id: 2,
         period_id: 3,
@@ -164,7 +253,7 @@ describe('copyWeek', () => {
         updated_at: new Date('2026-01-01T00:00:00Z'),
         ...overrides,
     });
-    const staff = (userId: number, isActive = true) => ({ userId, isActive }) as SafeUser;
+    const staff = (userId: number, isActive = true, roleIds = [4]) => ({ userId, isActive, roleIds }) as SafeUser;
     const copy = () => ShiftService.copyWeek({
         branch_id: 1,
         week_start: new Date('2026-09-28T00:00:00Z'),
@@ -222,7 +311,7 @@ describe('copyWeek', () => {
             registerIds: [2],
         });
         const [row] = inserted();
-        expect(row).toMatchObject({ userId: 7, registerId: 2, periodId: 3, createdBy: 9 });
+        expect(row).toMatchObject({ userId: 7, roleId: 4, registerId: 2, periodId: 3, createdBy: 9 });
         expect((row.shiftDate as Date).toISOString()).toBe('2026-09-28T00:00:00.000Z');
     });
 
@@ -295,6 +384,25 @@ describe('copyWeek', () => {
         bookedInTarget([shift({ shift_id: 5, shift_date: '2026-09-28', start_time: '17:00', end_time: '21:00' })]);
 
         await expect(copy()).resolves.toEqual({ created: 1, skipped: 0 });
+    });
+
+    it("keeps each shift's own role for someone who holds two", async () => {
+        getShifts.mockResolvedValue([shift({ role_id: 4 }), shift({ shift_id: 2, shift_date: '2026-09-22', role_id: 6 })]);
+        getAllUsers.mockResolvedValue([staff(7, true, [4, 6])]);
+        const inserted = bookedInTarget([]);
+
+        await copy();
+
+        expect(inserted().map((row) => row.roleId)).toEqual([4, 6]);
+    });
+
+    it('skips a shift whose person no longer holds its role', async () => {
+        getShifts.mockResolvedValue([shift({ role_id: 4 }), shift({ shift_id: 2, shift_date: '2026-09-22', role_id: 6 })]);
+        getAllUsers.mockResolvedValue([staff(7, true, [4])]);
+        const inserted = bookedInTarget([]);
+
+        await expect(copy()).resolves.toEqual({ created: 1, skipped: 1 });
+        expect(inserted().map((row) => row.roleId)).toEqual([4]);
     });
 
     it('skips people who are inactive or no longer at the branch, without opening the copy transaction', async () => {

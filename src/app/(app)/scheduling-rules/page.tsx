@@ -81,11 +81,13 @@ export default async function SchedulingRulesPage({ searchParams }: { searchPara
                 branchId={branchId}
                 initial={rules}
                 people={users
-                    .map(({ userId, name, isActive, roleId }) => ({
+                    .map(({ userId, name, isActive, roleIds }) => ({
                         userId,
                         name,
                         isActive,
-                        role: roles.find((role) => role.roleId === roleId)?.name ?? "",
+                        role: roleIds
+                            .map((roleId) => roles.find((role) => role.roleId === roleId)?.name ?? "")
+                            .join(t.common.listSeparator),
                     }))
                     .toSorted((a, b) => a.name.localeCompare(b.name))}
                 periods={sortPeriods(periods).map(({ periodId, name }) => ({ periodId, name }))}

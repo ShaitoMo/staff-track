@@ -12,15 +12,17 @@ export interface RoleWithMembers {
     members: RoleMember[];
 }
 
-/** Groups the active users under their role; both roles and members come back sorted by name. */
+/** Groups the active users under every role they hold; both roles and members come back sorted by name. */
 export function buildRoleMembers(roles: Role[], users: SafeUser[]): RoleWithMembers[] {
     const membersByRole = new Map<number, RoleMember[]>();
 
     for (const user of users) {
         if (!user.isActive) continue;
-        const members = membersByRole.get(user.roleId) ?? [];
-        members.push({ userId: user.userId, name: user.name });
-        membersByRole.set(user.roleId, members);
+        for (const roleId of user.roleIds) {
+            const members = membersByRole.get(roleId) ?? [];
+            members.push({ userId: user.userId, name: user.name });
+            membersByRole.set(roleId, members);
+        }
     }
 
     return [...roles]

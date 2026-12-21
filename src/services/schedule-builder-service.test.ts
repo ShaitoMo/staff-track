@@ -51,7 +51,9 @@ const weekStart = new Date('2026-11-02T00:00:00.000Z');
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 const user = (userId: number, roleId = CASHIER, isActive = true) =>
-    ({ userId, name: `User ${userId}`, roleId, isActive }) as SafeUser;
+    ({ userId, name: `User ${userId}`, roleId, roleIds: [roleId], isActive }) as SafeUser;
+/** stocks shelves and works the till */
+const twoRoles = (userId: number) => ({ ...user(userId, STOCKER), roleIds: [CASHIER, STOCKER] });
 const gap = (shiftDate: string, requiredCount: number, scheduledCount: number, roleId = CASHIER, periodId = 1): CoverageGapRow =>
     ({ shiftDate, roleId, periodId, requiredCount, scheduledCount });
 const shift = (user_id: number, shift_date: string, period_id: number | null = null) =>
@@ -88,14 +90,14 @@ describe('ScheduleBuilderService.propose', () => {
         expect(solve).toHaveBeenCalledWith({
             maxShiftsPerWeek: 5,
             slots: [{ slotId: 0, date: '2026-11-02', periodId: 1, roleId: CASHIER, needed: 1 }],
-            employees: [{ userId: 10, roleId: CASHIER, existingShifts: 2, blockedSlotIds: [] }],
+            employees: [{ userId: 10, roleIds: [CASHIER], existingShifts: 2, blockedSlotIds: [] }],
             keepApart: [],
         });
         expect(proposal.assignments).toEqual([{ userId: 10, roleId: CASHIER, periodId: 1, shiftDate: '2026-11-02' }]);
         expect(proposal.employees).toEqual([{
             userId: 10,
             name: 'User 10',
-            roleId: CASHIER,
+            roleIds: [CASHIER],
             busyDates: ['2026-11-04'],
             existingShifts: 2,
             allowedPeriodIds: null,
@@ -103,6 +105,18 @@ describe('ScheduleBuilderService.propose', () => {
             partnerShifts: [],
         }]);
         expect(copyIntoWeek).not.toHaveBeenCalled();
+    });
+
+    it('sends someone for a role they hold besides their first, with all their roles', async () => {
+        getCoverageGaps.mockResolvedValue([gap('2026-11-02', 1, 0)]);
+        getAllUsers.mockResolvedValue([twoRoles(14)]);
+        getShifts.mockResolvedValue([]);
+        solve.mockResolvedValue({ assignments: [{ slotId: 0, userId: 14 }], unfilled: [] });
+
+        const proposal = await ScheduleBuilderService.propose(input);
+
+        expect(solve.mock.calls[0][0].employees).toEqual([{ userId: 14, roleIds: [CASHIER, STOCKER], existingShifts: 0, blockedSlotIds: [] }]);
+        expect(proposal.assignments).toEqual([{ userId: 14, roleId: CASHIER, periodId: 1, shiftDate: '2026-11-02' }]);
     });
 
     it('leaves out the days already over', async () => {
@@ -238,6 +252,7 @@ describe('ScheduleBuilderService.approve', () => {
         });
         expect(inserted()).toEqual([{
             userId: 10,
+            roleId: CASHIER,
             branchId: 1,
             registerId: null,
             periodId: 1,
@@ -246,6 +261,19 @@ describe('ScheduleBuilderService.approve', () => {
             endTime: new Date('1970-01-01T16:00:00.000Z'),
             createdBy: 2,
         }]);
+    });
+
+    it('accepts a slot in any role the person holds, saving the shift as that role', async () => {
+        getAllUsers.mockResolvedValue([twoRoles(14)]);
+        const { inserted } = insertAgainst([]);
+
+        const result = await ScheduleBuilderService.approve({
+            branchId: 1, weekStart, maxShiftsPerWeek: 6, createdBy: 2,
+            shifts: [row(14, '2026-11-02', CASHIER), row(14, '2026-11-03', STOCKER)],
+        });
+
+        expect(result).toEqual({ created: 2, skipped: 0 });
+        expect(inserted().map((r) => r.roleId)).toEqual([CASHIER, STOCKER]);
     });
 
     it("skips rows that no longer hold: role changed, inactive or not at the branch, period not offered, outside the week", async () => {

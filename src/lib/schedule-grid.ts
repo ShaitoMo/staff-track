@@ -17,6 +17,8 @@ export const NEEDS_DOT = "inline-block size-1.5 shrink-0 rounded-full bg-destruc
 export interface SchedulePerson {
     shiftId: number;
     userId: number;
+    /** the role this shift is worked as */
+    roleId: number;
     name: string;
     registerId: number | null;
     registerName: string | null;
@@ -67,7 +69,12 @@ export interface OtherShift {
 export interface StaffMember {
     userId: number;
     name: string;
-    roleId: number;
+    roleIds: number[];
+}
+
+/** Whether `member` may be put in a row of `roleId`: anyone holding it, whichever of their roles. */
+export function canFill(member: StaffMember, roleId: number): boolean {
+    return member.roleIds.includes(roleId);
 }
 
 /** The one key format for a (day, period) slot — the server builds with it and the grid reads with it. */
@@ -82,14 +89,12 @@ function nameOf(names: Map<number, string>, userId: number): string {
 /** The week's lookups, built once in indexWeek and shared by every builder below. */
 export interface WeekIndex {
     names: Map<number, string>;
-    roleOf: Map<number, number>;
     /** Period-based shifts by slotKey(date, periodId), each as a chip, sorted by name. */
     slots: Map<string, SchedulePerson[]>;
 }
 
 export function indexWeek(shifts: ShiftView[], users: SafeUser[], registers: Register[]): WeekIndex {
     const names = new Map(users.map((user) => [user.userId, user.name]));
-    const roleOf = new Map(users.map((user) => [user.userId, user.roleId]));
     const registerNames = new Map(registers.map((register) => [register.registerId, register.name]));
     const slots = new Map<string, SchedulePerson[]>();
 
@@ -101,6 +106,7 @@ export function indexWeek(shifts: ShiftView[], users: SafeUser[], registers: Reg
         people.push({
             shiftId: shift.shift_id,
             userId: shift.user_id,
+            roleId: shift.role_id,
             name: nameOf(names, shift.user_id),
             registerId: shift.register_id,
             registerName: shift.register_id === null ? null : registerNames.get(shift.register_id) ?? null,
@@ -112,7 +118,7 @@ export function indexWeek(shifts: ShiftView[], users: SafeUser[], registers: Reg
         people.sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    return { names, roleOf, slots };
+    return { names, slots };
 }
 
 /** The slots as a plain object, so they can cross to the client grid already grouped. */
@@ -123,7 +129,7 @@ export function slotsForClient(week: WeekIndex): Record<string, SchedulePerson[]
 /**
  * One row per period × role that has a requirement or anyone scheduled this week, one cell per day.
  * Period-first, in the order `periods` arrives (sortPeriods), so a period's roles sit together.
- * A person's role is their current one — the same join coverage uses (see CoverageRepository).
+ * A shift sits in the row of the role it's worked as, the same role coverage counts it toward.
  * Roles not in `roles` (e.g. owner, hidden from a manager) get no row. Roles in `alwaysRoleIds` get a
  * row in every period even with neither, so the editing grid always has somewhere to add a person.
  */
@@ -137,16 +143,13 @@ export function buildRoleRows(
     alwaysRoleIds: number[] = [],
 ): RoleRow[] {
     const dates = weekDates(weekStart);
-    const { roleOf, slots } = week;
+    const { slots } = week;
 
     const required = new Map(
         requirements.map((requirement) => [`${requirement.role.roleId}:${requirement.period.periodId}`, requirement.requiredCount]),
     );
     const staffed = new Set(
-        shifts.flatMap((shift) => {
-            const roleId = roleOf.get(shift.user_id);
-            return shift.period_id === null || roleId === undefined ? [] : [`${roleId}:${shift.period_id}`];
-        }),
+        shifts.flatMap((shift) => (shift.period_id === null ? [] : [`${shift.role_id}:${shift.period_id}`])),
     );
 
     const sortedRoles = roles.toSorted((a, b) => a.name.localeCompare(b.name));
@@ -161,7 +164,7 @@ export function buildRoleRows(
                 periodName: period.name,
                 cells: dates.map((date): RoleCell => {
                     const people = (slots.get(slotKey(date, period.periodId)) ?? [])
-                        .filter((person) => roleOf.get(person.userId) === role.roleId);
+                        .filter((person) => person.roleId === role.roleId);
                     const needed = required.get(`${role.roleId}:${period.periodId}`) ?? 0;
                     const scheduled = new Set(people.map((person) => person.userId)).size;
                     return { date, people, required: needed, scheduled, shortfall: Math.max(0, needed - scheduled) };
@@ -175,15 +178,8 @@ export function buildRoleRows(
  * is read from the schedule itself; the grid offers register choices only on these rows, or on
  * every row while nobody is on a register yet (so an empty week can still be started).
  */
-export function rolesOnRegisters(shifts: ShiftView[], week: WeekIndex): number[] {
-    return [
-        ...new Set(
-            shifts.flatMap((shift) => {
-                const roleId = week.roleOf.get(shift.user_id);
-                return shift.register_id === null || roleId === undefined ? [] : [roleId];
-            }),
-        ),
-    ];
+export function rolesOnRegisters(shifts: ShiftView[]): number[] {
+    return [...new Set(shifts.flatMap((shift) => (shift.register_id === null ? [] : [shift.role_id])))];
 }
 
 /** One row per period, every day: the registers still free in each slot. */
@@ -237,7 +233,7 @@ export function toOtherShifts(shifts: ShiftView[], week: WeekIndex, periods: Pic
 export function toStaff(users: SafeUser[]): StaffMember[] {
     return users
         .filter((user) => user.isActive)
-        .map(({ userId, name, roleId }) => ({ userId, name, roleId }))
+        .map(({ userId, name, roleIds }) => ({ userId, name, roleIds }))
         .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 

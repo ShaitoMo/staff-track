@@ -5,6 +5,7 @@ const accepts = (result: { success: boolean }) => result.success;
 describe('CreateShiftSchema — end_time must be after start_time', () => {
     const base = {
         user_id: 1,
+        role_id: 4,
         branch_id: 2,
         shift_date: '2026-08-13',
         created_by: 3,

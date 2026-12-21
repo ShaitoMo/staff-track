@@ -58,7 +58,7 @@ export default async function EditUserPage({
 
     // Excludes "owner" as an assignable choice, except to correctly display it when it's
     // already the target's current role (e.g. an owner editing their own profile).
-    const assignableRoles = roles.filter((role) => role.name !== OWNER_ROLE || role.roleId === targetUser.roleId);
+    const assignableRoles = roles.filter((role) => role.name !== OWNER_ROLE || targetUser.roleIds.includes(role.roleId));
     const canEditRoleAndStatus = session?.role === OWNER_ROLE && session.userId !== userId;
 
     const failedBranchNames = (branch_warning ?? "")
@@ -84,7 +84,7 @@ export default async function EditUserPage({
                 initialValues={{
                     name: targetUser.name,
                     phone: targetUser.phone,
-                    roleId: targetUser.roleId,
+                    roleIds: targetUser.roleIds,
                     isActive: targetUser.isActive,
                     branchLinks: userBranches
                         .filter((link) => link.userId === userId)

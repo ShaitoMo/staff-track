@@ -7,6 +7,7 @@ import { UserRepository } from '@/repository/user-repository';
 import { UserBranchRepository } from '@/repository/user-branch-repository';
 import { createPhotoUploadUrl, deletePhoto, verifyUploadedPhoto } from '@/lib/storage';
 import { assertTransition } from '@/lib/task-status';
+import { machineDayOf } from '@/lib/machine-time';
 import { MANAGER_ROLE, OWNER_ROLE } from '@/lib/rbac';
 import {
     TaskInstanceDetailView,
@@ -88,11 +89,14 @@ export class TaskInstanceService {
             return null;
         }
 
-        const branchLinks = await UserBranchRepository.getUserBranches({ userId: user.userId });
+        const [roleAssignments, branchLinks] = await Promise.all([
+            UserRepository.getRoleAssignments(user.userId),
+            UserBranchRepository.getUserBranches({ userId: user.userId }),
+        ]);
 
         return {
             userId: user.userId,
-            roleId: user.roleId,
+            roles: roleAssignments.map(({ roleId, assignedAt }) => ({ roleId, since: machineDayOf(assignedAt) })),
             branchIds: branchLinks.map((link) => link.branchId),
         };
     }
@@ -224,7 +228,7 @@ export class TaskInstanceService {
 
         const user = await UserRepository.getUserById(completedBy);
 
-        if (!user || !user.isActive || user.roleId !== assignedRoleId) {
+        if (!user || !user.isActive || assignedRoleId === null || !user.roleIds.includes(assignedRoleId)) {
             throw new NotAssignedToTaskError();
         }
 

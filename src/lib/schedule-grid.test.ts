@@ -1,6 +1,7 @@
 import {
     buildOpenRegisterRows,
     buildRoleRows,
+    canFill,
     indexWeek,
     rolesOnRegisters,
     slotKey,
@@ -28,20 +29,31 @@ const morning = period(10, 'Morning');
 const evening = period(11, 'Evening');
 
 function user(userId: number, name: string, roleId: number, isActive = true): SafeUser {
-    return { userId, name, roleId, isActive, phone: String(userId), createdAt: new Date(0) };
+    return { userId, name, roleId, isActive, phone: String(userId), createdAt: new Date(0), roleIds: [roleId] };
 }
 
 const ali = user(1, 'Ali', cashier.roleId);
 const sara = user(2, 'Sara', cashier.roleId);
 const hadi = user(3, 'Hadi', stocker.roleId);
-const users = [ali, sara, hadi];
+/** works the till and the shelves */
+const omar = { ...user(4, 'Omar', cashier.roleId), roleIds: [cashier.roleId, stocker.roleId] };
+const users = [ali, sara, hadi, omar];
 
 const till1: Register = { registerId: 5, branchId: 1, name: 'Till 1' };
 
-function shift(shiftId: number, userId: number, date: string, periodId: number | null, registerId: number | null = null): ShiftView {
+/** Worked as the person's first role unless `roleId` says otherwise. */
+function shift(
+    shiftId: number,
+    userId: number,
+    date: string,
+    periodId: number | null,
+    registerId: number | null = null,
+    roleId = users.find((u) => u.userId === userId)?.roleIds[0] ?? 0,
+): ShiftView {
     return {
         shift_id: shiftId,
         user_id: userId,
+        role_id: roleId,
         branch_id: 1,
         register_id: registerId,
         period_id: periodId,
@@ -83,8 +95,8 @@ describe('indexWeek', () => {
 
         expect(slotsForClient(week)).toEqual({
             [slotKey(WEEK, morning.periodId)]: [
-                { shiftId: 2, userId: ali.userId, name: 'Ali', registerId: null, registerName: null },
-                { shiftId: 1, userId: sara.userId, name: 'Sara', registerId: till1.registerId, registerName: 'Till 1' },
+                { shiftId: 2, userId: ali.userId, roleId: cashier.roleId, name: 'Ali', registerId: null, registerName: null },
+                { shiftId: 1, userId: sara.userId, roleId: cashier.roleId, name: 'Sara', registerId: till1.registerId, registerName: 'Till 1' },
             ],
         });
     });
@@ -105,7 +117,7 @@ describe('buildRoleRows', () => {
         expect(rows[0].cells).toHaveLength(7);
         expect(rows[0].cells[0]).toEqual({
             date: WEEK,
-            people: [{ shiftId: 1, userId: ali.userId, name: 'Ali', registerId: till1.registerId, registerName: 'Till 1' }],
+            people: [{ shiftId: 1, userId: ali.userId, roleId: cashier.roleId, name: 'Ali', registerId: till1.registerId, registerName: 'Till 1' }],
             required: 2,
             scheduled: 1,
             shortfall: 1,
@@ -132,6 +144,21 @@ describe('buildRoleRows', () => {
         expect(cashierRow.cells[0]).toMatchObject({ scheduled: 1, shortfall: 0 });
         expect(cashierRow.cells[0].people.map((person) => person.shiftId)).toEqual([1, 2]);
         expect(stockerRow.cells[0].people.map((person) => person.name)).toEqual(['Hadi']);
+    });
+
+    it('puts a two-role person in the row of the role each shift is worked as', () => {
+        const rows = roleRows(
+            [shift(1, omar.userId, WEEK, morning.periodId, null, cashier.roleId), shift(2, omar.userId, WEEK, evening.periodId, null, stocker.roleId)],
+            [cashier, stocker],
+            [morning, evening],
+            [requirement(cashier, morning, 1), requirement(stocker, evening, 1)],
+        );
+
+        expect(rows.map((row) => [row.periodName, row.roleName, row.cells[0].people.map((person) => person.name)])).toEqual([
+            ['Morning', 'Cashier', ['Omar']],
+            ['Evening', 'Stocker', ['Omar']],
+        ]);
+        expect(rows.every((row) => row.cells[0].shortfall === 0)).toBe(true);
     });
 
     it("orders rows period first, so each period's roles sit together", () => {
@@ -184,8 +211,14 @@ describe('rolesOnRegisters', () => {
             shift(3, hadi.userId, WEEK, morning.periodId),
         ];
 
-        expect(rolesOnRegisters(shifts, indexWeek(shifts, users, [till1]))).toEqual([cashier.roleId]);
-        expect(rolesOnRegisters([], indexWeek([], users, []))).toEqual([]);
+        expect(rolesOnRegisters(shifts)).toEqual([cashier.roleId]);
+        expect(rolesOnRegisters([])).toEqual([]);
+    });
+
+    it('takes the role a shift is worked as, not every role its person holds', () => {
+        const shifts = [shift(1, omar.userId, WEEK, morning.periodId, till1.registerId, cashier.roleId)];
+
+        expect(rolesOnRegisters(shifts)).toEqual([cashier.roleId]);
     });
 });
 
@@ -206,7 +239,15 @@ describe('toOtherShifts / toStaff', () => {
     });
 
     it('offers only active people, sorted by name', () => {
-        expect(toStaff([sara, user(4, 'Zed', 1, false), ali]).map((member) => member.name)).toEqual(['Ali', 'Sara']);
+        expect(toStaff([sara, user(5, 'Zed', 1, false), ali]).map((member) => member.name)).toEqual(['Ali', 'Sara']);
+    });
+
+    it('offers someone under every role they hold', () => {
+        const [member] = toStaff([omar]);
+
+        expect(canFill(member, cashier.roleId)).toBe(true);
+        expect(canFill(member, stocker.roleId)).toBe(true);
+        expect(canFill(toStaff([ali])[0], stocker.roleId)).toBe(false);
     });
 });
 

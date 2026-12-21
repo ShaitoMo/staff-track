@@ -254,6 +254,7 @@ async function wipe() {
   await prisma.coverageRequirement.deleteMany();
   await prisma.shiftPeriod.deleteMany();
   await prisma.register.deleteMany();
+  await prisma.userRole.deleteMany();
   await prisma.userBranch.deleteMany();
   await prisma.user.deleteMany();
   await prisma.branch.deleteMany();
@@ -302,6 +303,9 @@ async function main() {
     })),
   });
   const userId = (name: string) => users.find((user) => user.name === name)!.userId;
+  await prisma.userRole.createMany({
+    data: users.map((user) => ({ userId: user.userId, roleId: user.roleId, assignedAt: user.createdAt })),
+  });
   const staff = PEOPLE.map((person) => ({ ...person, userId: userId(person.name) }));
   type Staff = (typeof staff)[number];
 
@@ -392,6 +396,7 @@ async function main() {
   await prisma.shift.createMany({
     data: planned.map((shift) => ({
       userId: shift.person.userId,
+      roleId: roleId(shift.person.role),
       branchId: branchId[shift.branch],
       registerId: shift.registerId,
       periodId: shift.periodId,

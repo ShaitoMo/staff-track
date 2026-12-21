@@ -30,7 +30,7 @@ export async function UserTable({ rows }: { rows: UserRow[] }) {
                                 <div className="font-medium"><bdi>{row.name}</bdi></div>
                                 <div className="font-mono text-xs text-muted-foreground"><bdi dir="ltr">{row.phone}</bdi></div>
                             </TableCell>
-                            <TableCell className="capitalize"><bdi>{row.roleName}</bdi></TableCell>
+                            <TableCell className="capitalize"><bdi>{row.roleNames.join(t.common.listSeparator)}</bdi></TableCell>
                             <TableCell>
                                 <Badge variant="outline" className={cn(!row.isActive && "border-dashed text-muted-foreground")}>
                                     {row.isActive ? t.setup.active : t.setup.inactive}

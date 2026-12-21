@@ -12,6 +12,17 @@ import { TaskInstanceRepository, TaskInstanceFilters } from '@/repository/task-i
 const buildWhere = (filters: TaskInstanceFilters = {}): Prisma.TaskInstanceWhereInput =>
     TaskInstanceRepository['buildWhere'](filters);
 
+/** The OR over who the instance is for: personal, or one arm per role the person holds. */
+const assignmentArms = (where: Prisma.TaskInstanceWhereInput): Prisma.TaskInstanceWhereInput[] =>
+    ((where.AND as Prisma.TaskInstanceWhereInput[])[0].OR) as Prisma.TaskInstanceWhereInput[];
+
+const SINCE = new Date('2026-12-01T00:00:00Z');
+
+/** A repeating task's copies left pending before this day: the Missed list from before they held the role. */
+const missedBefore = (since: Date) => ({
+    NOT: { status: TaskStatus.pending, dueDate: { lt: since }, task: { recurrence: { not: null } } },
+});
+
 /** What every list query carries: cancelled work is hidden, finished work is not. */
 const CANCELLATION_OR = [
     { status: { not: TaskStatus.pending } },
@@ -28,7 +39,7 @@ describe('buildWhere — cancellation', () => {
             { branchId: 1 },
             { status: TaskStatus.completed },
             { dueDate: new Date('2026-08-13T00:00:00Z') },
-            { assignedToUser: { userId: 7, roleId: 2, branchIds: [1] } },
+            { assignedToUser: { userId: 7, roles: [{ roleId: 2, since: SINCE }], branchIds: [1] } },
         ];
 
         for (const filter of filters) {
@@ -43,14 +54,14 @@ describe('buildWhere — cancellation', () => {
         expect(historyArm).toEqual({ status: { not: TaskStatus.pending } });
     });
 
-    it('does not collide with the assignment OR, which lives on the task relation', () => {
-        const where = buildWhere({ assignedToUser: { userId: 7, roleId: 2, branchIds: [1, 4] } });
+    it('does not collide with the assignment OR, which sits in its own AND', () => {
+        const where = buildWhere({ assignedToUser: { userId: 7, roles: [{ roleId: 2, since: SINCE }], branchIds: [1, 4] } });
 
-        // two separate ORs, ANDed by Prisma: one over the instance, one inside the relation filter
+        // two separate ORs, ANDed: the cancellation rule, and who the instance is for
         expect(where.OR).toEqual(CANCELLATION_OR);
-        expect((where.task as Prisma.TaskWhereInput).OR).toEqual([
-            { assignedTo: 7 },
-            { assignedRoleId: 2, branchId: { in: [1, 4] } },
+        expect(assignmentArms(where)).toEqual([
+            { task: { assignedTo: 7 } },
+            { task: { assignedRoleId: 2, branchId: { in: [1, 4] } }, ...missedBefore(SINCE) },
         ]);
     });
 });
@@ -92,30 +103,62 @@ describe('buildWhere — filters', () => {
     });
 
     it('reads a role assignment as role-plus-branch, never role alone', () => {
-        const where = buildWhere({ assignedToUser: { userId: 7, roleId: 2, branchIds: [1, 4] } });
-        const [, roleArm] = (where.task as Prisma.TaskWhereInput).OR as Prisma.TaskWhereInput[];
+        const where = buildWhere({ assignedToUser: { userId: 7, roles: [{ roleId: 2, since: SINCE }], branchIds: [1, 4] } });
+        const [, roleArm] = assignmentArms(where);
 
         // a role-targeted task only reaches people who work at that task's branch
-        expect(roleArm).toEqual({ assignedRoleId: 2, branchId: { in: [1, 4] } });
+        expect(roleArm.task).toEqual({ assignedRoleId: 2, branchId: { in: [1, 4] } });
+    });
+
+    it("leaves out a repeating task's copies missed before the person got that role", () => {
+        const cleanerSince = new Date('2026-12-15T00:00:00Z');
+        const where = buildWhere({
+            assignedToUser: {
+                userId: 7,
+                roles: [{ roleId: 2, since: SINCE }, { roleId: 5, since: cleanerSince }],
+                branchIds: [1],
+            },
+        });
+        const [, cashierArm, cleanerArm] = assignmentArms(where);
+
+        // each role keeps its own start day: a newer role doesn't pull in its older missed work
+        expect(cashierArm.NOT).toEqual(missedBefore(SINCE).NOT);
+        expect(cleanerArm).toEqual({ task: { assignedRoleId: 5, branchId: { in: [1] } }, ...missedBefore(cleanerSince) });
+    });
+
+    it('keeps overdue one-off work and finished work from before the role, so neither loses its last owner', () => {
+        const [, roleArm] = assignmentArms(
+            buildWhere({ assignedToUser: { userId: 7, roles: [{ roleId: 2, since: SINCE }], branchIds: [1] } }),
+        );
+
+        // only pending copies of repeating tasks are cut: a one-off (recurrence null) still due, and
+        // anything completed or reviewed under an earlier spell of the role, stay on the list
+        expect(roleArm.dueDate).toBeUndefined();
+        expect(roleArm.NOT).toEqual({
+            status: TaskStatus.pending,
+            dueDate: { lt: SINCE },
+            task: { recurrence: { not: null } },
+        });
     });
 
     it('gives a user attached to no branch an empty branch list rather than an open one', () => {
-        const where = buildWhere({ assignedToUser: { userId: 7, roleId: 2, branchIds: [] } });
-        const [, roleArm] = (where.task as Prisma.TaskWhereInput).OR as Prisma.TaskWhereInput[];
+        const where = buildWhere({ assignedToUser: { userId: 7, roles: [{ roleId: 2, since: SINCE }], branchIds: [] } });
+        const [, roleArm] = assignmentArms(where);
 
-        expect(roleArm).toEqual({ assignedRoleId: 2, branchId: { in: [] } });
+        expect(roleArm.task).toEqual({ assignedRoleId: 2, branchId: { in: [] } });
     });
 
     it('combines a branch scope and an assignment scope under one task filter', () => {
         const where = buildWhere({
             branchId: 3,
-            assignedToUser: { userId: 7, roleId: 2, branchIds: [3] },
+            assignedToUser: { userId: 7, roles: [{ roleId: 2, since: SINCE }], branchIds: [3] },
         });
 
-        expect(where.task).toEqual({
-            branchId: 3,
-            OR: [{ assignedTo: 7 }, { assignedRoleId: 2, branchId: { in: [3] } }],
-        });
+        expect(where.task).toEqual({ branchId: 3 });
+        expect(assignmentArms(where)).toEqual([
+            { task: { assignedTo: 7 } },
+            { task: { assignedRoleId: 2, branchId: { in: [3] } }, ...missedBefore(SINCE) },
+        ]);
     });
 });
 

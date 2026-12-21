@@ -56,7 +56,8 @@ export interface ScheduleRestriction {
 export interface ProposalEmployee extends ScheduleRestriction {
     userId: number
     name: string
-    roleId: number
+    /** every role they hold; they can fill a slot of any of them */
+    roleIds: number[]
     busyDates: string[]
     existingShifts: number
 }
@@ -73,7 +74,7 @@ export interface ScheduleProposal {
 
 /**
  * The proposal as the manager left it, after removals and swaps, with the weekly cap it was made
- * under. Rows that no longer hold (the person left the branch or changed role, the period was
+ * under. Rows that no longer hold (the person left the branch or no longer holds the role, the period was
  * turned off, the day is now booked) or that would break a scheduling rule or the cap are
  * skipped and counted, not refused — the response is `{ created, skipped }` like copy-week.
  */
@@ -126,7 +127,7 @@ export interface SolverRequest {
     slots: { slotId: number; date: string; periodId: number; roleId: number; needed: number }[]
     employees: {
         userId: number
-        roleId: number
+        roleIds: number[]
         existingShifts: number
         blockedSlotIds: number[]
     }[]

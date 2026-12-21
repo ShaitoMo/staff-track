@@ -4,14 +4,14 @@ export interface UserFormInput {
     name: string;
     phone: string;
     password?: string;
-    roleId: number | null;
+    roleIds: number[];
 }
 
 export interface UserFormErrors {
     name?: string;
     phone?: string;
     password?: string;
-    roleId?: string;
+    roleIds?: string;
 }
 
 /**
@@ -40,8 +40,8 @@ export function validateUserForm(
         }
     }
 
-    if (input.roleId === null) {
-        errors.roleId = messages.roleId;
+    if (input.roleIds.length === 0) {
+        errors.roleIds = messages.roleIds;
     }
 
     return errors;

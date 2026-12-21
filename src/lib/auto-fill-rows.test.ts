@@ -10,7 +10,7 @@ const TUE = "2026-11-03";
 const employee = (userId: number, extra: Partial<ProposalEmployee> = {}): ProposalEmployee => ({
     userId,
     name: `P${userId}`,
-    roleId: CASHIER,
+    roleIds: [CASHIER],
     busyDates: [],
     existingShifts: 0,
     allowedPeriodIds: null,
@@ -29,7 +29,14 @@ const ids = (people: ProposalEmployee[]) => people.map((person) => person.userId
 
 describe("swapCandidates", () => {
     it("offers the current person plus same-role people free that day", () => {
-        const employees = [employee(1), employee(2), employee(3, { roleId: STOCKER }), employee(4, { busyDates: [MON] })];
+        const employees = [employee(1), employee(2), employee(3, { roleIds: [STOCKER] }), employee(4, { busyDates: [MON] })];
+        const target = row(0, 1);
+
+        expect(ids(swapCandidates({ employees, maxShiftsPerWeek: 6 }, [target], target))).toEqual([1, 2]);
+    });
+
+    it("offers someone who holds the slot's role among others", () => {
+        const employees = [employee(1), employee(2, { roleIds: [STOCKER, CASHIER] })];
         const target = row(0, 1);
 
         expect(ids(swapCandidates({ employees, maxShiftsPerWeek: 6 }, [target], target))).toEqual([1, 2]);
@@ -128,7 +135,11 @@ describe("shortReason", () => {
         shortReason({ employees, maxShiftsPerWeek }, rows, slot);
 
     it("says nobody holds the role", () => {
-        expect(reason([employee(1, { roleId: STOCKER })])).toBe("noRole");
+        expect(reason([employee(1, { roleIds: [STOCKER] })])).toBe("noRole");
+    });
+
+    it("counts someone with several roles as a holder of each", () => {
+        expect(reason([employee(1, { roleIds: [STOCKER, CASHIER] })])).toBeNull();
     });
 
     it("says everyone is working that day, booked or on another row", () => {

@@ -23,6 +23,7 @@ import { UserNotAtBranchError } from '@/exceptions/user-not-at-branch-error'
 import { ShiftOverlapError } from '@/exceptions/shift-overlap-error'
 import { RegisterOverlapError } from '@/exceptions/register-overlap-error'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
+import { RoleNotHeldError } from '@/exceptions/role-not-held-error'
 import { addDays } from '@/lib/recurrence'
 
 const DAYS_PER_WEEK = 7
@@ -81,6 +82,7 @@ export class ShiftService {
     static async createShift(data: CreateShiftInput): Promise<ShiftView> {
         await BranchRepository.assertExists(data.branch_id)
         await ShiftService.assertUserWorksAtBranch(data.user_id, data.branch_id)
+        await ShiftService.assertHoldsRole(data.user_id, data.role_id)
         await ShiftService.assertRegisterAtBranch(data.register_id, data.branch_id)
 
         const span = await ShiftService.resolveSpan(data)
@@ -127,6 +129,10 @@ export class ShiftService {
             await ShiftService.assertUserWorksAtBranch(userId, branchId)
         }
 
+        if (data.user_id !== undefined || data.role_id !== undefined) {
+            await ShiftService.assertHoldsRole(userId, data.role_id ?? before.role_id)
+        }
+
         if (data.branch_id !== undefined || data.register_id !== undefined) {
             await ShiftService.assertRegisterAtBranch(registerId, branchId)
         }
@@ -158,9 +164,9 @@ export class ShiftService {
 
     /**
      * Copies a branch's previous week onto the week starting at `week_start`, each shift seven days
-     * forward. A shift is skipped, not refused, when its person is no longer active at the branch,
-     * would clash with something already booked (at any branch), or its register is already held
-     * at that time — so a second run copies nothing,
+     * forward, as the same role. A shift is skipped, not refused, when its person is no longer active
+     * at the branch or no longer holds its role, would clash with something already booked (at any
+     * branch), or its register is already held at that time — so a second run copies nothing,
      * even one running at the same moment (see ShiftRepository.copyIntoWeek). A shift from a period
      * takes that period's current hours, as one added by hand would; a custom-hours shift keeps its own,
      * and so does one whose period has since been turned off — copied as custom hours, not onto it.
@@ -180,12 +186,12 @@ export class ShiftService {
             RegisterRepository.getRegistersByBranch(data.branch_id),
         ])
 
-        const activeStaff = new Set(staff.filter((user) => user.isActive).map((user) => user.userId))
+        const rolesOf = new Map(staff.filter((user) => user.isActive).map((user) => [user.userId, user.roleIds]))
         // Registers can't be deleted or moved today, but if one ever leaves the branch the shift
         // is still worth copying — just without a register, rather than failing the whole copy on the FK.
         const branchRegisters = new Set(registers.map((register) => register.registerId))
         const candidates = source
-            .filter((shift) => activeStaff.has(shift.user_id))
+            .filter((shift) => rolesOf.get(shift.user_id)?.includes(shift.role_id))
             .map((shift) => (shift.register_id === null || branchRegisters.has(shift.register_id)
                 ? shift
                 : { ...shift, register_id: null }))
@@ -239,6 +245,7 @@ export class ShiftService {
             booked.push(span)
             rows.push({
                 userId: shift.user_id,
+                roleId: shift.role_id,
                 branchId: shift.branch_id,
                 registerId: shift.register_id,
                 // `hours` only holds periods that are on, so a turned-off period's shift lands as custom hours
@@ -309,6 +316,15 @@ export class ShiftService {
 
         if (links.length === 0) {
             throw new UserNotAtBranchError('user_id')
+        }
+    }
+
+    /** A shift is worked as one of the person's roles. A role that doesn't exist isn't held either. */
+    private static async assertHoldsRole(userId: number, roleId: number): Promise<void> {
+        const user = await UserRepository.getUserById(userId)
+
+        if (!user?.roleIds.includes(roleId)) {
+            throw new RoleNotHeldError()
         }
     }
 

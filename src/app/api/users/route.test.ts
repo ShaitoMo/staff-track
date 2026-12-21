@@ -21,7 +21,7 @@ const mockedGetUsersPage = UserService.getUsersPage as jest.Mock
 const owner: AccessTokenPayload = { userId: 1, role: 'owner', branchIds: [] }
 const manager: AccessTokenPayload = { userId: 2, role: 'manager', branchIds: [4, 7] }
 
-const layla = { userId: 5, name: 'Layla', phone: '0790000000', roleId: 3, isActive: true, createdAt: '2026-01-01T00:00:00.000Z' }
+const layla = { userId: 5, name: 'Layla', phone: '0790000000', roleId: 3, roleIds: [3], isActive: true, createdAt: '2026-01-01T00:00:00.000Z' }
 
 function post(body: unknown) {
     const req = new NextRequest('http://localhost/api/users', { method: 'POST', body: JSON.stringify(body) })
@@ -41,7 +41,7 @@ describe('POST /api/users', () => {
     it('answers a taken phone with 409 DUPLICATE_PHONE, placed on the phone field', async () => {
         mockedCreateUser.mockRejectedValue(new DuplicatePhoneError())
 
-        const res = await post({ name: 'Layla', phone: '0790000000', password: 'secret-pass', roleId: 3 })
+        const res = await post({ name: 'Layla', phone: '0790000000', password: 'secret-pass', roleIds: [3] })
 
         expect(res.status).toBe(409)
         expect(await res.json()).toEqual({

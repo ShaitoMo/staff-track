@@ -2,7 +2,7 @@ import { buildRoleMembers } from '@/lib/role-members';
 import { SafeUser } from '@/types/user';
 
 function user(userId: number, name: string, roleId: number, isActive = true): SafeUser {
-    return { userId, name, phone: `0${userId}`, roleId, isActive, createdAt: new Date('2026-01-01') };
+    return { userId, name, phone: `0${userId}`, roleId, isActive, createdAt: new Date('2026-01-01'), roleIds: [roleId] };
 }
 
 const roles = [

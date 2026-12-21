@@ -8,6 +8,7 @@ import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
 import { RegisterNotFoundError } from '@/exceptions/register-not-found-error'
 import { RegisterNotAtBranchError } from '@/exceptions/register-not-at-branch-error'
 import { UserNotAtBranchError } from '@/exceptions/user-not-at-branch-error'
+import { RoleNotHeldError } from '@/exceptions/role-not-held-error'
 import { ShiftOverlapError } from '@/exceptions/shift-overlap-error'
 import { RegisterOverlapError } from '@/exceptions/register-overlap-error'
 import { ShiftPeriodNotFoundError } from '@/exceptions/shift-period-not-found-error'
@@ -107,6 +108,7 @@ export async function POST(req: NextRequest) {
             error instanceof BranchNotFoundError ||
             error instanceof RegisterNotFoundError ||
             error instanceof UserNotAtBranchError ||
+            error instanceof RoleNotHeldError ||
             error instanceof ShiftPeriodNotFoundError ||
             error instanceof ShiftPeriodNotAtBranchError ||
             error instanceof ShiftPeriodInactiveError

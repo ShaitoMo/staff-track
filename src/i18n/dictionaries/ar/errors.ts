@@ -85,6 +85,7 @@ export const errors: typeof en = {
         REGISTER_NOT_AT_BRANCH: "هذا الصندوق تابع لفرع آخر.",
         REGISTER_OVERLAP: "هذا الصندوق محجوز لشخص آخر في هذا الوقت.",
         SHIFT_OVERLAP: "لدى هذا الشخص مناوبة في هذا الوقت بالفعل.",
+        ROLE_NOT_HELD: "هذا الشخص ليس لديه هذا الدور. أضِفه إلى حسابه أولاً.",
         USER_NOT_AT_BRANCH: "هذا الشخص لا يعمل في هذا الفرع.",
         SOLVER_NOT_CONFIGURED: "الملء التلقائي غير مُعدّ بعد. اطلب من مسؤول النظام إعداده.",
         SOLVER_UNAVAILABLE: "الملء التلقائي غير متاح الآن. حاول مرة أخرى بعد قليل.",

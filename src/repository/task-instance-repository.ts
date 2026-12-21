@@ -8,11 +8,14 @@ import { offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } fr
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
  * so 'this user's instances' is the union of both: tasks addressed to them personally, plus
- * tasks addressed to their role at a branch they actually work at.
+ * tasks addressed to any role they hold at a branch they actually work at. A repeating task's
+ * copies missed before they got the role are left out: that Missed list isn't theirs. An overdue
+ * one-off still is (it can still be done, and may have nobody else), and so is finished work.
  */
 export interface AssignedToUserFilter {
     userId: number;
-    roleId: number;
+    /** `since` is the Beirut day the role was given, as UTC midnight like `due_date`. */
+    roles: { roleId: number; since: Date }[];
     branchIds: number[];
 }
 
@@ -260,12 +263,19 @@ export class TaskInstanceRepository {
             task.branchId = branchId;
         }
 
-        if (assignedToUser) {
-            task.OR = [
-                { assignedTo: assignedToUser.userId },
-                { assignedRoleId: assignedToUser.roleId, branchId: { in: assignedToUser.branchIds } },
-            ];
-        }
+        // the role arms filter on the instance as well as the task, so the OR sits on the instance
+        const assignment: Prisma.TaskInstanceWhereInput[] = assignedToUser
+            ? [{
+                OR: [
+                    { task: { assignedTo: assignedToUser.userId } },
+                    ...assignedToUser.roles.map(({ roleId, since }) => ({
+                        task: { assignedRoleId: roleId, branchId: { in: assignedToUser.branchIds } },
+                        // what splitMissed (lib/staff-home.ts) calls missed, from before this role was theirs
+                        NOT: { status: TaskStatus.pending, dueDate: { lt: since }, task: { recurrence: { not: null } } },
+                    })),
+                ],
+            }]
+            : [];
 
         return {
             dueDate: dueDate ?? (dueFrom !== undefined || dueTo !== undefined
@@ -274,6 +284,7 @@ export class TaskInstanceRepository {
             completedAt: completedFrom !== undefined ? { gte: completedFrom } : undefined,
             status,
             ...(Object.keys(task).length > 0 ? { task } : {}),
+            ...(assignment.length > 0 ? { AND: assignment } : {}),
             // A deactivated task's outstanding work is cancelled, so its pending instances drop
             // out of the list. Anything already completed stays: the photo and the sign-off are
             // the record of work that did happen, and a flag flipped today cannot unmake that.

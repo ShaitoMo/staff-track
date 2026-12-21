@@ -36,7 +36,7 @@ export function swapCandidates(
 
     return proposal.employees.filter((employee) =>
         employee.userId === row.userId
-        || (employee.roleId === row.roleId && blockReason(employee, row, others, proposal.maxShiftsPerWeek) === null));
+        || (employee.roleIds.includes(row.roleId) && blockReason(employee, row, others, proposal.maxShiftsPerWeek) === null));
 }
 
 /**
@@ -85,7 +85,7 @@ export function shortReason(
     rows: ProposalRow[],
     slot: UnfilledSlot,
 ): ShortReason | null {
-    const holders = proposal.employees.filter((employee) => employee.roleId === slot.roleId);
+    const holders = proposal.employees.filter((employee) => employee.roleIds.includes(slot.roleId));
     if (holders.length === 0) return "noRole";
 
     const reasons = holders.map((employee) => blockReason(employee, slot, rows, proposal.maxShiftsPerWeek));
