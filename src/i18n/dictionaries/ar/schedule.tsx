@@ -59,7 +59,6 @@ export const schedule: typeof enSchedule = {
     noneFree: (role) => `لا يوجد ${isolate(role)} متاح`,
     dayGroup: words.day,
     dayButton: (day, isToday, needs) => `${day}${isToday ? "، اليوم" : ""}${needs ? "، بحاجة إلى أشخاص" : ""}`,
-    copyNothing: (source) => `لا شيء لنسخه: أسبوع ${source} بلا مناوبات.`,
     copyNothingNew: (skipped) => `لم يُنسخ شيء جديد: كل المناوبات (${skipped}) محجوزة هنا مسبقًا أو غادر أصحابها الفرع.`,
     copied: (created, skipped) => {
         const copied = `نُسخت ${shifts(created)}`;

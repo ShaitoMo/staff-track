@@ -96,6 +96,7 @@ export const errors = {
         REGISTER_NOT_AT_BRANCH: "This register belongs to another branch.",
         REGISTER_OVERLAP: "Someone already has this register at this time.",
         SHIFT_OVERLAP: "This person already has a shift at this time.",
+        EMPTY_SOURCE_WEEK: "The previous week has no shifts, so there's nothing to copy.",
         ROLE_NOT_HELD: "This person doesn't have this role. Add it on their account first.",
         USER_NOT_AT_BRANCH: "This person doesn't work at this branch.",
         // auto-fill
