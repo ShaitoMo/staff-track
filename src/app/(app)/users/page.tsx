@@ -7,7 +7,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { UserCards } from "@/components/users/user-cards";
 import { UserTable } from "@/components/users/user-table";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
 import { fetchApi } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSelectedBranchId, getSession } from "@/lib/session";
@@ -28,7 +28,7 @@ export default async function UsersPage({
 }: {
     searchParams: Promise<{ branch?: string; page?: string }>;
 }) {
-    const [{ branch, page: pageParam }, session, t] = await Promise.all([searchParams, getSession(), getDictionary()]);
+    const [{ branch, page: pageParam }, session, { t, locale }] = await Promise.all([searchParams, getSession(), getI18n()]);
     // checked by the API's own rule; a ?page= it would refuse is read as the first page rather than an error
     const parsedPage = UserPageQuerySchema.shape.page.safeParse(pageParam);
     const requestedPage = parsedPage.success ? parsedPage.data : 1;
@@ -63,7 +63,7 @@ export default async function UsersPage({
     const rows = buildUserRows(users.items, roles, branches, userBranches, {
         allBranches: t.common.allBranches,
         noBranch: t.users.noBranch,
-    });
+    }, locale);
     const pages = Math.ceil(users.total / users.limit);
     // page links keep a ?branch= link the viewer came in on; a branch picked in the top bar lives in the cookie
     const query: Record<string, string> = branch !== undefined ? { branch } : {};

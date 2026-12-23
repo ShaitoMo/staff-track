@@ -86,6 +86,7 @@ export class GuideImageService {
                 branchSectionId: section.branchSectionId,
                 folderId,
                 title: data.title ?? null,
+                titleAr: data.titleAr ?? null,
                 storageKey: data.photoKey,
                 thumbKey: data.thumbKey,
                 uploadedBy,
@@ -110,7 +111,7 @@ export class GuideImageService {
 
         let updated: GuideImageRecord
         try {
-            updated = await GuideImageRepository.updateImage(image.view.imageId, { title: data.title, files })
+            updated = await GuideImageRepository.updateImage(image.view.imageId, { title: data.title, titleAr: data.titleAr, files })
         } catch (error) {
             if (files) {
                 await GuideImageService.discardUnlessInUse(error, files.storageKey, files.thumbKey)

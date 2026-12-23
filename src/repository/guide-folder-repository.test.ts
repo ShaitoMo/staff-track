@@ -5,7 +5,7 @@ import { GuideFolderRecord, GuideFolderRepository } from '@/repository/guide-fol
 import { GuideFolderNotFoundError } from '@/exceptions/guide-folder-not-found-error';
 
 const record = (branchSectionId: number, visibleToStaff: boolean): GuideFolderRecord => ({
-    view: { folderId: 9, branchSectionId, parentFolderId: null, name: 'Top shelf', displayOrder: 0, isActive: visibleToStaff },
+    view: { folderId: 9, branchSectionId, parentFolderId: null, name: 'Top shelf', nameAr: null, displayOrder: 0, isActive: visibleToStaff },
     branchId: 1,
     sectionActive: true,
     parentActive: true,

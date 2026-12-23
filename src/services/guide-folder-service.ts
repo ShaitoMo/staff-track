@@ -59,7 +59,12 @@ export class GuideFolderService {
             }
         }
 
-        return GuideFolderRepository.createFolder({ branchSectionId: section.branchSectionId, parentFolderId, name: data.name })
+        return GuideFolderRepository.createFolder({
+            branchSectionId: section.branchSectionId,
+            parentFolderId,
+            name: data.name,
+            nameAr: data.nameAr,
+        })
     }
 
     static async updateFolder(folderId: number, data: UpdateGuideFolderInput): Promise<GuideFolderView> {

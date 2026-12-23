@@ -24,7 +24,9 @@ export class TasksRepository {
                 const task = await tx.task.create({
                     data: {
                         title: data.title,
+                        titleAr: data.title_ar ?? null,
                         description: data.description ?? null,
+                        descriptionAr: data.description_ar ?? null,
                         branchId: data.branch_id,
                         assignedTo: data.assigned_to ?? null,
                         assignedRoleId: data.assigned_role_id ?? null,
@@ -79,7 +81,9 @@ export class TasksRepository {
                 where: { taskId },
                 data: {
                     title: data.title,
+                    titleAr: data.title_ar,
                     description: data.description,
+                    descriptionAr: data.description_ar,
                     assignedTo: data.assigned_to,
                     assignedRoleId: data.assigned_role_id,
                     isRecurring: data.is_recurring,
@@ -116,7 +120,9 @@ export class TasksRepository {
     private static toTask(task: {
         taskId: number;
         title: string;
+        titleAr: string | null;
         description: string | null;
+        descriptionAr: string | null;
         branchId: number;
         assignedTo: number | null;
         assignedRoleId: number | null;
@@ -130,7 +136,9 @@ export class TasksRepository {
         return {
             task_id: task.taskId,
             title: task.title,
+            title_ar: task.titleAr,
             description: task.description,
+            description_ar: task.descriptionAr,
             branch_id: task.branchId,
             assigned_to: task.assignedTo,
             assigned_role_id: task.assignedRoleId,

@@ -34,6 +34,7 @@ const section = (overrides: Partial<BranchSectionView> = {}): BranchSectionView 
     branchName: 'Hamra',
     sectionTypeId: 2,
     name: 'Dairy fridge',
+    nameAr: null,
     displayOrder: 0,
     isActive: true,
     ...overrides,
@@ -47,6 +48,7 @@ const image = (overrides: Partial<GuideImageRecord['view']> = {}): GuideImageRec
         branchSectionId: 4,
         folderId: null,
         title: null,
+        titleAr: null,
         displayOrder: 0,
         version: 1,
         fileUrl: '',
@@ -69,11 +71,11 @@ describe('GuideImageService.createImage', () => {
     it('verifies both uploaded files before adding the photo at the section root', async () => {
         createImage.mockResolvedValue(image());
 
-        await GuideImageService.createImage(section(), { ...keys, title: 'Front' }, 7);
+        await GuideImageService.createImage(section(), { ...keys, title: 'Front', titleAr: 'الواجهة' }, 7);
 
         expect(verify).toHaveBeenCalledWith(keys.photoKey, keys.thumbKey, 4);
         expect(createImage).toHaveBeenCalledWith({
-            branchSectionId: 4, folderId: null, title: 'Front', storageKey: keys.photoKey, thumbKey: keys.thumbKey, uploadedBy: 7,
+            branchSectionId: 4, folderId: null, title: 'Front', titleAr: 'الواجهة', storageKey: keys.photoKey, thumbKey: keys.thumbKey, uploadedBy: 7,
         });
     });
 
@@ -154,7 +156,7 @@ describe('GuideImageService.getTaskReferenceImages', () => {
             image({ fileUrl: '/api/guide-images/30/file?v=2', thumbUrl: '/api/guide-images/30/thumb?v=2' }),
         ]);
 
-        const [view] = await GuideImageService.getTaskReferenceImages({ branch_section_id: 4, folder_id: 9, name: 'x', active: true }, 12);
+        const [view] = await GuideImageService.getTaskReferenceImages({ branch_section_id: 4, folder_id: 9, name: 'x', name_ar: 'س', active: true }, 12);
 
         expect(GuideImageRepository.getLevel).toHaveBeenCalledWith(4, 9);
         expect(view.fileUrl).toBe('/api/guide-images/30/file?v=2&instance=12');

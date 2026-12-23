@@ -5,7 +5,9 @@ import { isValidRecurrence } from "@/lib/recurrence";
 export const TaskSchema = z.object({
     task_id: z.number(),
     title: z.string(),
+    title_ar: z.string().nullable(), // null on tasks from before it was asked for, and on self-reported ones
     description: z.string().nullable(),
+    description_ar: z.string().nullable(),
     branch_id: z.number(),
     assigned_to: z.number().nullable(),
     assigned_role_id: z.number().nullable(),
@@ -27,7 +29,9 @@ export type Task = z.infer<typeof TaskSchema>;
  */
 export const UpdateTaskSchema = z.object({
     title: z.string().min(1).max(255).optional(),
+    title_ar: z.string().trim().min(1).max(255).optional(),
     description: z.string().nullable().optional(),
+    description_ar: z.string().nullable().optional(),
     assigned_to: z.number().int().positive().nullable().optional(),
     assigned_role_id: z.number().int().positive().nullable().optional(),
     is_recurring: z.boolean().optional(),
@@ -91,7 +95,9 @@ export type UpdateTaskInput = z.infer<typeof UpdateTaskSchema>;
  */
 export const CreateTaskSchema = z.object({
     title: z.string().min(1).max(255),
+    title_ar: z.string().trim().min(1).max(255).optional(), // required below unless self-reported
     description: z.string().nullable().optional(),
+    description_ar: z.string().nullable().optional(),
     branch_id: z.number().int().positive(),
     assigned_to: z.number().int().positive().nullable().optional(),
     assigned_role_id: z.number().int().positive().nullable().optional(),
@@ -103,6 +109,16 @@ export const CreateTaskSchema = z.object({
     branch_section_id: z.number().int().positive().nullable().optional(),
     guide_folder_id: z.number().int().positive().nullable().optional(),
 }).superRefine((data, ctx) => {
+    // staff report their own work in whichever language they write; a manager's task is read by everyone
+    if (data.origin === 'assigned' && data.title_ar === undefined) {
+        ctx.addIssue({
+            code: 'custom',
+            path: ['title_ar'],
+            message: 'An assigned task needs its title in Arabic too',
+            params: { code: 'REQUIRED' },
+        });
+    }
+
     const hasFolder = data.guide_folder_id !== null && data.guide_folder_id !== undefined;
     const hasSection = data.branch_section_id !== null && data.branch_section_id !== undefined;
 
@@ -200,6 +216,7 @@ export interface TaskReferenceView {
     branch_section_id: number;
     folder_id: number | null;
     name: string; // 'Dairy fridge', or 'Dairy fridge › Top shelf' for a folder
+    name_ar: string; // the same path in Arabic, each part falling back on its own
     active: boolean;
 }
 

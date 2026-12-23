@@ -11,6 +11,7 @@ function shift(overrides: Partial<BranchScheduleShift>): BranchScheduleShift {
         user_id: 1,
         user_name: 'Bob',
         role_name: roleName,
+        role_name_ar: null,
         user_role_names: [roleName],
         shift_date: '2026-09-30',
         start_time: '08:00',
@@ -34,8 +35,8 @@ function schedule(shifts: BranchScheduleShift[]): BranchScheduleView {
 }
 
 const roles = [
-    { roleId: 1, name: 'manager' },
-    { roleId: 2, name: 'cashier' },
+    { roleId: 1, name: 'manager', nameAr: null },
+    { roleId: 2, name: 'cashier', nameAr: null },
 ];
 
 describe('branchDay', () => {

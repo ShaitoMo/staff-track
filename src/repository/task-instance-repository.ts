@@ -38,7 +38,9 @@ const instanceInclude = {
         select: {
             taskId: true,
             title: true,
+            titleAr: true,
             description: true,
+            descriptionAr: true,
             branchId: true,
             assignedTo: true,
             assignedRoleId: true,
@@ -322,7 +324,9 @@ export class TaskInstanceRepository {
             task: {
                 task_id: instance.task.taskId,
                 title: instance.task.title,
+                title_ar: instance.task.titleAr,
                 description: instance.task.description,
+                description_ar: instance.task.descriptionAr,
                 branch_id: instance.task.branchId,
                 branch_name: instance.task.branch.name,
                 assigned_to: instance.task.assignedTo,

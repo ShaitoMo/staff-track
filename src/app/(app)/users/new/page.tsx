@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { AccessMessage } from "@/components/layout/access-message";
 import { UserForm } from "@/components/users/user-form";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
+import { localizeNames } from "@/lib/bilingual";
 import { fetchApi } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewUserPage() {
-    const [session, t] = await Promise.all([getSession(), getDictionary()]);
+    const [session, { t, locale }] = await Promise.all([getSession(), getI18n()]);
 
     // the reads below are open to a Manager, so without this they'd get a form whose save is refused
     if (session?.role !== OWNER_ROLE) {
@@ -36,7 +37,7 @@ export default async function NewUserPage() {
         throw error;
     }
 
-    const assignableRoles = roles.filter((role) => role.name !== OWNER_ROLE);
+    const assignableRoles = localizeNames(roles.filter((role) => role.name !== OWNER_ROLE), locale);
 
     return (
         <div className="flex flex-col gap-4">

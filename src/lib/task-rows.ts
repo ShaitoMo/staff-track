@@ -1,4 +1,6 @@
 import { en, type Dictionary } from "@/i18n/dictionaries/en";
+import type { Locale } from "@/i18n/locales";
+import { localText } from "@/lib/bilingual";
 import { describeRecurrence } from "@/lib/recurrence-label";
 import type { Branch } from "@/types/branch";
 import type { Role } from "@/types/role";
@@ -24,12 +26,13 @@ export interface TaskRow {
 export function buildTaskRows(
     tasks: TaskViewWire[],
     branches: Pick<Branch, "branchId" | "name">[],
-    roles: Pick<Role, "roleId" | "name">[],
+    roles: Role[],
     branchId?: number,
     words: Dictionary["tasks"] = en.tasks,
+    locale: Locale = "en",
 ): TaskRow[] {
     const branchNames = new Map(branches.map((branch) => [branch.branchId, branch.name]));
-    const roleNames = new Map(roles.map((role) => [role.roleId, role.name]));
+    const roleNames = new Map(roles.map((role) => [role.roleId, localText(role.name, role.nameAr, locale)]));
 
     function assigneeName(task: TaskViewWire): string {
         if (task.assignee !== null) {
@@ -45,11 +48,11 @@ export function buildTaskRows(
         .filter((task) => branchId === undefined || task.branch_id === branchId)
         .map((task) => ({
             taskId: task.task_id,
-            title: task.title,
+            title: localText(task.title, task.title_ar, locale),
             branchName: branchNames.get(task.branch_id) ?? `#${task.branch_id}`,
             assignee: assigneeName(task),
             assigneeInactive: task.assignee?.active === false,
-            referenceName: task.reference?.name ?? null,
+            referenceName: (locale === "ar" ? task.reference?.name_ar : task.reference?.name) ?? null,
             referenceInactive: task.reference?.active === false,
             schedule: describeRecurrence(task.recurrence, words.recurrence),
             active: task.active,

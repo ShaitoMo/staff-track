@@ -110,7 +110,9 @@ interface TaskInstanceBase {
     task: {
         task_id: number;
         title: string;
+        title_ar: string | null;
         description: string | null;
+        description_ar: string | null;
         branch_id: number;
         branch_name: string;
         assigned_to: number | null;

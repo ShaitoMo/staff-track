@@ -10,7 +10,9 @@ function task(overrides: {
     return {
         task_id: overrides.id,
         title: `Task ${overrides.id}`,
+        title_ar: null,
         description: null,
+        description_ar: null,
         branch_id: 1,
         assigned_to: overrides.assignee?.user_id ?? null,
         assigned_role_id: overrides.roleId ?? null,
@@ -26,9 +28,9 @@ function task(overrides: {
 }
 
 const branches = [{ branchId: 1, name: 'Main' }];
-const roles = [{ roleId: 3, name: 'cashier' }];
+const roles = [{ roleId: 3, name: 'cashier', nameAr: null }];
 const reference = (active: boolean): TaskReferenceView =>
-    ({ branch_section_id: 4, folder_id: 9, name: 'Dairy fridge › Top shelf', active });
+    ({ branch_section_id: 4, folder_id: 9, name: 'Dairy fridge › Top shelf', name_ar: 'براد الألبان والأجبان › الرف العلوي', active });
 
 describe('buildTaskRows', () => {
     it('names the assignee from the task itself and flags one since deactivated', () => {
@@ -57,6 +59,12 @@ describe('buildTaskRows', () => {
         expect([on.referenceName, on.referenceInactive]).toEqual(['Dairy fridge › Top shelf', false]);
         expect([off.referenceName, off.referenceInactive]).toEqual(['Dairy fridge › Top shelf', true]);
         expect([none.referenceName, none.referenceInactive]).toEqual([null, false]);
+    });
+
+    it('shows an Arabic viewer the Arabic title, role and reference', () => {
+        const [row] = buildTaskRows([{ ...task({ id: 1, roleId: 3, reference: reference(true) }), title_ar: 'مسح الرف 4' }], branches, roles, undefined, undefined, 'ar');
+
+        expect([row.title, row.assignee, row.referenceName]).toEqual(['مسح الرف 4', 'كاشير', 'براد الألبان والأجبان › الرف العلوي']);
     });
 
     it('keeps only the chosen branch when one is given', () => {

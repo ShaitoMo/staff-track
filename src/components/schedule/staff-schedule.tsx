@@ -156,7 +156,7 @@ export async function StaffSchedule({
                         showAll={false}
                     />
                 ) : null}
-                <Roster days={branchRoster(active, weekDates(weekStart))} today={today} userId={userId} t={t} locale={locale} />
+                <Roster days={branchRoster(active, weekDates(weekStart), locale)} today={today} userId={userId} t={t} locale={locale} />
             </section>
         </div>
     );

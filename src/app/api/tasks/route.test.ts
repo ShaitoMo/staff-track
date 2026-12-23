@@ -15,7 +15,7 @@ const mockedCreateTask = TaskService.createTask as jest.Mock
 
 const manager: AccessTokenPayload = { userId: 2, role: 'manager', branchIds: [1] }
 
-const validBody = { title: 'Face the shelves', branch_id: 1, assigned_to: 5, due_date: '2026-12-01' }
+const validBody = { title: 'Face the shelves', title_ar: 'ترتيب الرفوف', branch_id: 1, assigned_to: 5, due_date: '2026-12-01' }
 
 function post(body: unknown) {
     const req = new NextRequest('http://localhost/api/tasks', { method: 'POST', body: JSON.stringify(body) })
@@ -36,6 +36,14 @@ describe('POST /api/tasks validation', () => {
             code: 'VALIDATION_FAILED',
             fields: [{ path: 'title', code: 'REQUIRED' }],
         })
+        expect(mockedCreateTask).not.toHaveBeenCalled()
+    })
+
+    it('marks a missing Arabic title as REQUIRED', async () => {
+        const res = await post({ ...validBody, title_ar: undefined })
+
+        expect(res.status).toBe(400)
+        expect(await res.json()).toMatchObject({ fields: [{ path: 'title_ar', code: 'REQUIRED' }] })
         expect(mockedCreateTask).not.toHaveBeenCalled()
     })
 

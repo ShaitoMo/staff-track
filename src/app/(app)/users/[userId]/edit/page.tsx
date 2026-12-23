@@ -5,7 +5,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ResetPasswordForm } from "@/components/users/reset-password-form";
 import { UserForm } from "@/components/users/user-form";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
+import { localizeNames } from "@/lib/bilingual";
 import { fetchApi } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
@@ -25,7 +26,7 @@ export default async function EditUserPage({
     params: Promise<{ userId: string }>;
     searchParams: Promise<{ branch_warning?: string }>;
 }) {
-    const [{ userId: userIdParam }, { branch_warning }, t] = await Promise.all([params, searchParams, getDictionary()]);
+    const [{ userId: userIdParam }, { branch_warning }, { t, locale }] = await Promise.all([params, searchParams, getI18n()]);
 
     if (!/^\d+$/.test(userIdParam)) {
         return <AccessMessage title={t.users.editTitle} message={t.users.invalid} />;
@@ -58,7 +59,7 @@ export default async function EditUserPage({
 
     // Excludes "owner" as an assignable choice, except to correctly display it when it's
     // already the target's current role (e.g. an owner editing their own profile).
-    const assignableRoles = roles.filter((role) => role.name !== OWNER_ROLE || targetUser.roleIds.includes(role.roleId));
+    const assignableRoles = localizeNames(roles.filter((role) => role.name !== OWNER_ROLE || targetUser.roleIds.includes(role.roleId)), locale);
     const canEditRoleAndStatus = session?.role === OWNER_ROLE && session.userId !== userId;
 
     const failedBranchNames = (branch_warning ?? "")

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { AccessMessage } from "@/components/layout/access-message";
 import { TaskForm } from "@/components/tasks/task-form";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
+import { localizeNames } from "@/lib/bilingual";
 import { fetchApi } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { taskToEditableState } from "@/lib/task-form-validation";
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function EditTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
-    const [{ taskId }, t] = await Promise.all([params, getDictionary()]);
+    const [{ taskId }, { t, locale }] = await Promise.all([params, getI18n()]);
 
     if (!/^\d+$/.test(taskId)) {
         return <AccessMessage title={t.tasks.editTitle} message={t.tasks.invalidTask} />;
@@ -47,7 +48,7 @@ export default async function EditTaskPage({ params }: { params: Promise<{ taskI
         throw error;
     }
 
-    const assignableRoles = roles.filter((role) => role.name !== OWNER_ROLE);
+    const assignableRoles = localizeNames(roles.filter((role) => role.name !== OWNER_ROLE), locale);
 
     return (
         <div className="flex flex-col gap-4">

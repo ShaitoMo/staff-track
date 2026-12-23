@@ -7,6 +7,7 @@ import { SectionTypeNotFoundError } from '@/exceptions/section-type-not-found-er
 const SECTION_TYPE_SELECT = {
     sectionTypeId: true,
     name: true,
+    nameAr: true,
     displayOrder: true,
     isActive: true,
 } satisfies Prisma.SectionTypeSelect

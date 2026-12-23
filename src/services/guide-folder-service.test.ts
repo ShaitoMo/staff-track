@@ -14,7 +14,7 @@ const createFolder = GuideFolderRepository.createFolder as jest.Mock;
 const reactivateFolder = GuideFolderRepository.reactivateFolder as jest.Mock;
 
 const section = (isActive = true): BranchSectionView => ({
-    branchSectionId: 4, branchId: 1, branchName: 'Hamra', sectionTypeId: 2, name: 'Dairy fridge', displayOrder: 0, isActive,
+    branchSectionId: 4, branchId: 1, branchName: 'Hamra', sectionTypeId: 2, name: 'Dairy fridge', nameAr: null, displayOrder: 0, isActive,
 });
 
 const folder = (overrides: Partial<GuideFolderRecord> & { branchSectionId?: number; isActive?: boolean } = {}): GuideFolderRecord => ({
@@ -23,6 +23,7 @@ const folder = (overrides: Partial<GuideFolderRecord> & { branchSectionId?: numb
         branchSectionId: overrides.branchSectionId ?? 4,
         parentFolderId: null,
         name: 'Top shelf',
+        nameAr: null,
         displayOrder: 0,
         isActive: overrides.isActive ?? true,
     },
@@ -38,16 +39,16 @@ beforeEach(() => {
 
 describe('GuideFolderService.createFolder', () => {
     it('creates at the section root when no parent is given', async () => {
-        await GuideFolderService.createFolder(section(), { name: 'Top shelf' });
+        await GuideFolderService.createFolder(section(), { name: 'Top shelf', nameAr: 'الرف العلوي' });
 
-        expect(createFolder).toHaveBeenCalledWith({ branchSectionId: 4, parentFolderId: null, name: 'Top shelf' });
+        expect(createFolder).toHaveBeenCalledWith({ branchSectionId: 4, parentFolderId: null, name: 'Top shelf', nameAr: 'الرف العلوي' });
     });
 
     it('refuses to create inside an inactive section or under an inactive parent', async () => {
-        await expect(GuideFolderService.createFolder(section(false), { name: 'x' })).rejects.toThrow(InactiveGuideParentError);
+        await expect(GuideFolderService.createFolder(section(false), { name: 'x', nameAr: 'س' })).rejects.toThrow(InactiveGuideParentError);
 
         getFolderInSection.mockResolvedValue(folder({ isActive: false }));
-        await expect(GuideFolderService.createFolder(section(), { name: 'x', parentFolderId: 9 })).rejects.toThrow(InactiveGuideParentError);
+        await expect(GuideFolderService.createFolder(section(), { name: 'x', nameAr: 'س', parentFolderId: 9 })).rejects.toThrow(InactiveGuideParentError);
 
         expect(createFolder).not.toHaveBeenCalled();
     });
@@ -55,7 +56,7 @@ describe('GuideFolderService.createFolder', () => {
     it("checks the parent belongs to this section", async () => {
         getFolderInSection.mockRejectedValue(new GuideFolderNotFoundError());
 
-        await expect(GuideFolderService.createFolder(section(), { name: 'x', parentFolderId: 9 })).rejects.toThrow(GuideFolderNotFoundError);
+        await expect(GuideFolderService.createFolder(section(), { name: 'x', nameAr: 'س', parentFolderId: 9 })).rejects.toThrow(GuideFolderNotFoundError);
         expect(getFolderInSection).toHaveBeenCalledWith(4, 9);
     });
 });

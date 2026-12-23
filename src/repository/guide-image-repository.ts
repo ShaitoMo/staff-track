@@ -45,6 +45,7 @@ export class GuideImageRepository {
         branchSectionId: number
         folderId: GuideLevel
         title: string | null
+        titleAr: string | null
         storageKey: string
         thumbKey: string
         uploadedBy: number
@@ -62,13 +63,14 @@ export class GuideImageRepository {
 
     static async updateImage(
         imageId: number,
-        data: { title?: string | null; files?: { storageKey: string; thumbKey: string } },
+        data: { title?: string | null; titleAr?: string | null; files?: { storageKey: string; thumbKey: string } },
     ): Promise<GuideImageRecord> {
         try {
             const row = await db.guideImage.update({
                 where: { imageId },
                 data: {
                     title: data.title,
+                    titleAr: data.titleAr,
                     ...(data.files && { ...data.files, version: { increment: 1 } }),
                 },
                 include: imageInclude,
@@ -132,6 +134,7 @@ export class GuideImageRepository {
                 branchSectionId: row.branchSectionId,
                 folderId: row.folderId,
                 title: row.title,
+                titleAr: row.titleAr,
                 displayOrder: row.displayOrder,
                 version: row.version,
                 fileUrl: `${files}/file?v=${row.version}`,

@@ -169,7 +169,11 @@ export const roles = {
     who: "Who",
     noOneYet: "No one yet",
     andMore: (n: number) => plural("en", n, { one: "and 1 more", other: "and # more" }),
-    errors: { name: "Name must be 3 to 50 characters." },
+    arabicName: "Arabic name",
+    arabicNameOf: (role: string) => `Arabic name of ${isolate(role)}`,
+    editArabicNameOf: (role: string) => `Edit the Arabic name of ${isolate(role)}`,
+    notSet: "Not set",
+    errors: { name: "English name must be 3 to 50 characters.", nameAr: "Arabic name must be 2 to 50 characters." },
 };
 
 export const schedulingRules = {

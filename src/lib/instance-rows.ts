@@ -1,5 +1,7 @@
 import { machineDayOf } from "@/lib/machine-time";
 import { en, type Dictionary } from "@/i18n/dictionaries/en";
+import type { Locale } from "@/i18n/locales";
+import { localText } from "@/lib/bilingual";
 import { describeRecurrence } from "@/lib/recurrence-label";
 import { Role } from "@/types/role";
 import { DateOnlySchema, toDateOnlyString } from "@/types/date-only";
@@ -62,8 +64,9 @@ export function buildInstanceRows(
     roles: Role[],
     viewerUserId: number,
     words: Dictionary["tasks"] = en.tasks,
+    locale: Locale = "en",
 ): InstanceRow[] {
-    const roleNames = new Map(roles.map((role) => [role.roleId, role.name]));
+    const roleNames = new Map(roles.map((role) => [role.roleId, localText(role.name, role.nameAr, locale)]));
 
     const rows = instances.map((instance): InstanceRow => {
         const roleId = instance.task.assigned_role_id;
@@ -72,8 +75,8 @@ export function buildInstanceRows(
             instanceId: instance.instance_id,
             taskId: instance.task_id,
             recurring: instance.task.recurrence !== null,
-            title: instance.task.title,
-            description: instance.task.description,
+            title: localText(instance.task.title, instance.task.title_ar, locale),
+            description: localText(instance.task.description, instance.task.description_ar, locale),
             branchName: instance.task.branch_name,
             assignee: instance.assignee?.name
                 ?? (roleId !== null ? (roleNames.get(roleId) ?? `#${roleId}`) : words.unassigned),
@@ -84,7 +87,7 @@ export function buildInstanceRows(
             completedByName: instance.completed_by_name,
             completedDate: dateOnly(instance.completed_at),
             photoMediaId: instance.latest_photo?.media_id ?? null,
-            referenceName: instance.task.reference?.name ?? null,
+            referenceName: (locale === "ar" ? instance.task.reference?.name_ar : instance.task.reference?.name) ?? null,
             referenceInactive: instance.task.reference?.active === false,
             reviewedByName: instance.reviewed_by_name,
             reviewedDate: dateOnly(instance.reviewed_at),

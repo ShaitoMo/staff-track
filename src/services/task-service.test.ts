@@ -68,7 +68,9 @@ function task(overrides: Partial<Task> = {}): Task {
     return {
         task_id: TASK_ID,
         title: 'Check the fridge',
+        title_ar: 'فحص البراد',
         description: null,
+        description_ar: null,
         branch_id: BRANCH_ID,
         assigned_to: 2,
         assigned_role_id: null,
@@ -243,7 +245,7 @@ describe('updateTask — re-checks the assignment rules createTask enforces', ()
     });
 
     it('accepts retargeting to a role that exists', async () => {
-        getRoleById.mockResolvedValue({ roleId: 99, name: 'cashier' });
+        getRoleById.mockResolvedValue({ roleId: 99, name: 'cashier', nameAr: null });
 
         await expect(
             patch(task({ assigned_to: 2, assigned_role_id: null }), {
@@ -272,7 +274,7 @@ describe('createTask — the shelf-guide reference must be live at the task\'s b
     const createTask = TasksRepository.createTask as jest.Mock;
 
     const section = (overrides: Partial<BranchSectionView> = {}): BranchSectionView => ({
-        branchSectionId: 4, branchId: BRANCH_ID, branchName: 'Hamra', sectionTypeId: 2, name: 'Dairy fridge', displayOrder: 0, isActive: true,
+        branchSectionId: 4, branchId: BRANCH_ID, branchName: 'Hamra', sectionTypeId: 2, name: 'Dairy fridge', nameAr: null, displayOrder: 0, isActive: true,
         ...overrides,
     });
     const folder = (branchSectionId = 4, isActive = true) => ({ view: { folderId: 9, branchSectionId, isActive } });

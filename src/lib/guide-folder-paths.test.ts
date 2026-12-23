@@ -3,7 +3,7 @@ import { folderPathOptions } from "@/lib/guide-folder-paths";
 import type { GuideFolderView } from "@/types/shelf-guide";
 
 const folder = (folderId: number, name: string, parentFolderId: number | null): GuideFolderView => ({
-    folderId, branchSectionId: 4, parentFolderId, name, displayOrder: 0, isActive: true,
+    folderId, branchSectionId: 4, parentFolderId, name, nameAr: null, displayOrder: 0, isActive: true,
 });
 
 // isolate("") is just the two invisible marks, so their names are readable here

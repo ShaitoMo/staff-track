@@ -123,7 +123,8 @@ export const tasks: typeof en = {
     saveChanges: words.saveChanges,
     createTask: "إنشاء المهمة",
     errors: {
-        title: "العنوان مطلوب ولا يتجاوز 255 حرفًا.",
+        title: "العنوان بالإنجليزية مطلوب ولا يتجاوز 255 حرفًا.",
+        titleAr: "العنوان بالعربية مطلوب ولا يتجاوز 255 حرفًا.",
         branchId: "الفرع مطلوب.",
         assignee: "اختر من تُسند إليه هذه المهمة.",
         dueDate: "اختر تاريخ استحقاق صالحًا.",

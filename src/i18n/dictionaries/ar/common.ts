@@ -17,6 +17,8 @@ export const common: typeof en = {
     allBranches: "كل الفروع",
     noBranch: "لا يوجد فرع",
     languageName: "العربية",
+    inEnglish: (label) => `${label} (بالإنجليزية)`,
+    inArabic: (label) => `${label} (بالعربية)`,
     listSeparator: "، ",
     photoUnavailable: {
         title: "الصورة غير متاحة",

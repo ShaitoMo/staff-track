@@ -1,4 +1,5 @@
 import { ChevronDownIcon } from "lucide-react";
+import { RoleArabicName } from "@/components/roles/role-arabic-name";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDictionary } from "@/i18n/server";
@@ -16,7 +17,7 @@ function NameList({ members, separator }: { members: RoleMember[]; separator: st
     ));
 }
 
-export async function RoleList({ roles }: { roles: RoleWithMembers[] }) {
+export async function RoleList({ roles, canEdit }: { roles: RoleWithMembers[]; canEdit: boolean }) {
     const t = await getDictionary();
     const separator = t.common.listSeparator;
 
@@ -38,6 +39,7 @@ export async function RoleList({ roles }: { roles: RoleWithMembers[] }) {
                 <TableHeader>
                     <TableRow>
                         <TableHead scope="col" className="pe-4 sm:pe-8">{t.roles.role}</TableHead>
+                        {canEdit ? <TableHead scope="col" className="pe-4 sm:pe-8">{t.roles.arabicName}</TableHead> : null}
                         <TableHead scope="col" className="pe-4 text-end sm:pe-8">{t.roles.people}</TableHead>
                         <TableHead scope="col" className="sm:min-w-64">{t.roles.who}</TableHead>
                     </TableRow>
@@ -49,7 +51,12 @@ export async function RoleList({ roles }: { roles: RoleWithMembers[] }) {
 
                         return (
                             <TableRow key={role.roleId}>
-                                <TableHead scope="row" className="h-auto py-2 pe-4 align-top sm:pe-8 capitalize"><bdi>{role.name}</bdi></TableHead>
+                                <TableHead scope="row" className="h-auto py-2 pe-4 align-top sm:pe-8 capitalize"><bdi>{role.label}</bdi></TableHead>
+                                {canEdit ? (
+                                    <TableCell className="py-1 pe-4 align-top sm:pe-8">
+                                        <RoleArabicName roleId={role.roleId} name={role.name} nameAr={role.nameAr} />
+                                    </TableCell>
+                                ) : null}
                                 <TableCell className="pe-4 align-top text-end tabular-nums sm:pe-8">{role.members.length}</TableCell>
                                 <TableCell className="max-w-md align-top whitespace-normal">
                                     {role.members.length === 0 ? (

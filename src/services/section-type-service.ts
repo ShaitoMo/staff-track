@@ -25,6 +25,7 @@ export class SectionTypeService {
 
         return SectionTypeRepository.createSectionType({
             name: data.name,
+            nameAr: data.nameAr,
             displayOrder: data.displayOrder ?? await SectionTypeRepository.nextDisplayOrder(),
         })
     }

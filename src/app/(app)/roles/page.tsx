@@ -8,9 +8,10 @@ import { RoleList } from "@/components/roles/role-list";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { fetchApi } from "@/lib/api-server";
+import { localizeNames } from "@/lib/bilingual";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { buildRoleMembers } from "@/lib/role-members";
 import { getSelectedBranchId, getSession } from "@/lib/session";
@@ -33,7 +34,7 @@ export default async function RolesPage({
 }: {
     searchParams: Promise<{ branch?: string }>;
 }) {
-    const [{ branch }, session, t] = await Promise.all([searchParams, getSession(), getDictionary()]);
+    const [{ branch }, session, { t, locale }] = await Promise.all([searchParams, getSession(), getI18n()]);
 
     let branches: Branch[];
     let roles: Role[];
@@ -56,6 +57,7 @@ export default async function RolesPage({
     // Managers never see the owner role; nobody staffs a period with owners, so coverage leaves it out for everyone.
     const staffRoles = roles.filter((role) => role.name !== OWNER_ROLE);
     const visibleRoles = isOwner ? roles : staffRoles;
+    const coverageRoles = localizeNames(staffRoles, locale);
 
     const branchId = await getSelectedBranchId(branch, branches);
     const branchName = branches.find((b) => b.branchId === branchId)?.name;
@@ -84,13 +86,13 @@ export default async function RolesPage({
                     <BranchStack branches={branches} basePath="/roles" query={{}} heading="h3">
                         {(b) => (
                             <Suspense key={b.branchId} fallback={loading(t)}>
-                                <CoverageSection branchId={b.branchId} roles={staffRoles} />
+                                <CoverageSection branchId={b.branchId} roles={coverageRoles} />
                             </Suspense>
                         )}
                     </BranchStack>
                 ) : (
                     <Suspense key={branchId} fallback={loading(t)}>
-                        <CoverageSection branchId={branchId} roles={staffRoles} />
+                        <CoverageSection branchId={branchId} roles={coverageRoles} />
                     </Suspense>
                 )}
             </section>
@@ -105,7 +107,7 @@ export default async function RolesPage({
                     </div>
                     {isOwner ? <RoleForm /> : null}
                 </div>
-                <RoleList roles={buildRoleMembers(visibleRoles, users)} />
+                <RoleList roles={buildRoleMembers(visibleRoles, users, locale)} canEdit={isOwner} />
             </section>
         </div>
     );

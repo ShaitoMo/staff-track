@@ -16,7 +16,9 @@ import type { SafeUser } from '@/types/user';
 
 const validOneOff: TaskFormInput = {
     title: 'Restock fridge',
+    titleAr: 'تعبئة البراد',
     description: '',
+    descriptionAr: '',
     branchId: 1,
     assigneeKind: 'person',
     assignedTo: 5,
@@ -52,6 +54,17 @@ describe('validateTaskForm', () => {
 
     it('rejects a title longer than 255 characters', () => {
         expect(validateTaskForm({ ...validOneOff, title: 'a'.repeat(256) }).title).toBeDefined();
+    });
+
+    it('requires the Arabic title, even while other fields are wrong too', () => {
+        expect(validateTaskForm({ ...validOneOff, titleAr: '  ' })).toEqual({ titleAr: expect.any(String) });
+        expect(validateTaskForm({ ...validOneOff, title: '', titleAr: '' })).toMatchObject({ title: expect.any(String), titleAr: expect.any(String) });
+    });
+
+    it('sends both languages, with a blank description as null', () => {
+        expect(buildCreateTaskBody({ ...validOneOff, titleAr: ' تعبئة البراد ', description: 'Front first' })).toMatchObject({
+            title: 'Restock fridge', title_ar: 'تعبئة البراد', description: 'Front first', description_ar: null,
+        });
     });
 
     it('requires a branch', () => {
@@ -90,7 +103,9 @@ describe('buildCreateTaskBody', () => {
     it('sends only the chosen assignee and the due date for a one-off', () => {
         expect(buildCreateTaskBody(validOneOff)).toEqual({
             title: 'Restock fridge',
+            title_ar: 'تعبئة البراد',
             description: null,
+            description_ar: null,
             branch_id: 1,
             assigned_to: 5,
             assigned_role_id: null,
@@ -155,7 +170,7 @@ describe('formatRecurrence and parseRecurrence', () => {
 
 describe('editing a task', () => {
     const task: TaskWire = {
-        task_id: 9, title: 'Restock', description: null, branch_id: 1, assigned_to: 5, assigned_role_id: null,
+        task_id: 9, title: 'Restock', title_ar: 'تعبئة', description: null, description_ar: null, branch_id: 1, assigned_to: 5, assigned_role_id: null,
         assigned_by: 1, origin: 'assigned', is_recurring: true, recurrence: 'weekly:mon,wed', active: true,
         created_at: '2026-10-01T00:00:00.000Z',
     };
@@ -175,6 +190,18 @@ describe('editing a task', () => {
 
     it('sends only the title when only the title changed', () => {
         expect(buildUpdateTaskBody(initial, edited({ title: ' New name ' }))).toEqual({ title: 'New name' });
+    });
+
+    it('sends only the Arabic side when only it changed', () => {
+        expect(buildUpdateTaskBody(initial, edited({ titleAr: ' تعبئة الرفوف ', descriptionAr: 'أولًا' }))).toEqual({
+            title_ar: 'تعبئة الرفوف', description_ar: 'أولًا',
+        });
+    });
+
+    it('asks for the missing Arabic title when a task from before it existed is edited', () => {
+        const old = taskToEditableState({ ...task, title_ar: null });
+
+        expect(validateTaskUpdate(old, { ...old, title: 'Restock shelves' })).toEqual({ titleAr: expect.any(String) });
     });
 
     it('clears a description by sending null', () => {

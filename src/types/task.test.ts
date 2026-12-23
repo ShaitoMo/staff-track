@@ -7,6 +7,20 @@ function issuePaths(result: { success: boolean; error?: { issues: { path: Proper
 
 const accepts = (result: { success: boolean }) => result.success;
 
+describe('CreateTaskSchema — both languages', () => {
+    const body = { title: 'Mop the floor', branch_id: 1, assigned_to: 5, due_date: '2026-12-01' };
+
+    it('requires an Arabic title on an assigned task', () => {
+        expect(issuePaths(CreateTaskSchema.safeParse(body))).toEqual(['title_ar']);
+        expect(issuePaths(CreateTaskSchema.safeParse({ ...body, title_ar: '   ' }))).toEqual(['title_ar']);
+        expect(accepts(CreateTaskSchema.safeParse({ ...body, title_ar: 'مسح الأرض' }))).toBe(true);
+    });
+
+    it('lets a self-reported task come in one language', () => {
+        expect(accepts(CreateTaskSchema.safeParse({ ...body, origin: 'self' }))).toBe(true);
+    });
+});
+
 describe('UpdateTaskSchema — recurrence rules', () => {
     it('rejects a rule that does not parse, rather than storing a task that generates nothing', () => {
         const result = UpdateTaskSchema.safeParse({ is_recurring: true, recurrence: 'monthly' });
@@ -109,7 +123,7 @@ describe('UpdateTaskSchema — edits that leave the schedule alone', () => {
 });
 
 describe('CreateTaskSchema — the same invariant at creation', () => {
-    const base = { title: 'Check the fridge', branch_id: 1, assigned_to: 2, assigned_by: 3 };
+    const base = { title: 'Check the fridge', title_ar: 'فحص البراد', branch_id: 1, assigned_to: 2, assigned_by: 3 };
 
     it('rejects a recurring task whose rule does not parse', () => {
         const result = CreateTaskSchema.safeParse({

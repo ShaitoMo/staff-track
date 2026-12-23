@@ -11,6 +11,7 @@ const atLeastOneField = (data: object) => Object.values(data).some(value => valu
 
 export const CreateSectionTypeSchema = z.object({
     name: z.string().trim().min(1).max(128),
+    nameAr: z.string().trim().min(1).max(128),
     displayOrder: DisplayOrderSchema.optional(),
 })
 
@@ -19,6 +20,7 @@ export type CreateSectionTypeInput = z.infer<typeof CreateSectionTypeSchema>
 /** `isActive` is a plain flag here: a section type's deactivation never cascades. */
 export const UpdateSectionTypeSchema = z.object({
     name: z.string().trim().min(1).max(128).optional(),
+    nameAr: z.string().trim().min(1).max(128).optional(),
     displayOrder: DisplayOrderSchema.optional(),
     isActive: z.boolean().optional(),
 }).refine(atLeastOneField, { message: 'At least one field must be provided', params: { code: 'NO_FIELDS' } })
@@ -28,6 +30,7 @@ export type UpdateSectionTypeInput = z.infer<typeof UpdateSectionTypeSchema>
 export interface SectionTypeView {
     sectionTypeId: number
     name: string
+    nameAr: string | null
     displayOrder: number
     isActive: boolean
 }
@@ -54,6 +57,7 @@ export interface BranchSectionView {
     branchName: string // so staff, who can't read /api/branches, can tell their branches apart
     sectionTypeId: number
     name: string // the section type's name
+    nameAr: string | null
     displayOrder: number
     isActive: boolean
 }
@@ -62,6 +66,7 @@ export interface BranchSectionView {
 
 export const CreateGuideFolderSchema = z.object({
     name: z.string().trim().min(1).max(200),
+    nameAr: z.string().trim().min(1).max(200),
     parentFolderId: z.number().int().positive().nullable().optional(), // omitted or null = section root
 })
 
@@ -69,6 +74,7 @@ export type CreateGuideFolderInput = z.infer<typeof CreateGuideFolderSchema>
 
 export const UpdateGuideFolderSchema = z.object({
     name: z.string().trim().min(1).max(200).optional(),
+    nameAr: z.string().trim().min(1).max(200).optional(),
     displayOrder: DisplayOrderSchema.optional(),
 }).refine(atLeastOneField, { message: 'At least one field must be provided', params: { code: 'NO_FIELDS' } })
 
@@ -79,6 +85,7 @@ export interface GuideFolderView {
     branchSectionId: number
     parentFolderId: number | null
     name: string
+    nameAr: string | null
     displayOrder: number
     isActive: boolean
 }
@@ -109,6 +116,7 @@ export const CreateGuideImageSchema = z.object({
     photoKey: z.string().min(1),
     thumbKey: z.string().min(1),
     title: TitleSchema.optional(),
+    titleAr: TitleSchema.optional(),
     folderId: z.number().int().positive().nullable().optional(), // omitted or null = section root
 })
 
@@ -117,6 +125,7 @@ export type CreateGuideImageInput = z.infer<typeof CreateGuideImageSchema>
 /** Sending photoKey + thumbKey (from a fresh photo-upload) replaces the files and bumps `version`. */
 export const UpdateGuideImageSchema = z.object({
     title: TitleSchema.optional(),
+    titleAr: TitleSchema.optional(),
     photoKey: z.string().min(1).optional(),
     thumbKey: z.string().min(1).optional(),
 }).refine(atLeastOneField, {
@@ -141,6 +150,7 @@ export interface GuideImageView {
     branchSectionId: number
     folderId: number | null
     title: string | null
+    titleAr: string | null
     displayOrder: number
     version: number
     fileUrl: string // ?v=version, so a replaced photo is never served from a stale cache

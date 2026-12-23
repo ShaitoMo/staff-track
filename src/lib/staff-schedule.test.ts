@@ -10,6 +10,7 @@ function shift(shiftId: number, userId: number, name: string, date: string, peri
         user_id: userId,
         user_name: name,
         role_name: 'cashier',
+        role_name_ar: null,
         user_role_names: ['cashier'],
         shift_date: date,
         start_time: startTime,
@@ -41,6 +42,12 @@ describe('myShifts', () => {
 });
 
 describe('branchRoster', () => {
+    it("names each shift's role in the viewer's language", () => {
+        const roster = branchRoster(schedule(1, 'Main', [{ ...shift(1, 8, 'Zed', MON, 1), role_name_ar: 'أمين الصندوق' }]), [MON], 'ar');
+
+        expect(roster[0].groups[0].people[0].roleName).toBe('أمين الصندوق');
+    });
+
     it('groups each day by period in branch order, drops empty periods, and puts custom hours last', () => {
         const roster = branchRoster(
             schedule(1, 'Main', [

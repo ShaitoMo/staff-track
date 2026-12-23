@@ -5,8 +5,9 @@ import { BranchesFailedAlert, settledOrThrow } from "@/components/layout/branche
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { isolate } from "@/i18n/locales";
-import { getDictionary } from "@/i18n/server";
+import { getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
+import { localizeNames } from "@/lib/bilingual";
 import { fetchApi } from "@/lib/api-server";
 import { getSelectedBranchId } from "@/lib/session";
 import { mondayOf } from "@/lib/coverage-rows";
@@ -203,7 +204,7 @@ function BranchCard({ branch, date, week, attendanceIn, t }: { branch: BranchSum
  * one failing branch doesn't hide the rest.
  */
 export async function BranchesToday({ date, today, branchParam }: { date: string; today: string; branchParam?: string }) {
-    const t = await getDictionary();
+    const { t, locale } = await getI18n();
     const week = mondayOf(date);
     const attendanceIn = date < today;
     let branches: Branch[];
@@ -236,6 +237,7 @@ export async function BranchesToday({ date, today, branchParam }: { date: string
 
     let values: BranchSummary[];
     let failed: number;
+    const roleNames = localizeNames(roles, locale);
 
     try {
         ({ values, failed } = settledOrThrow(
@@ -246,7 +248,7 @@ export async function BranchesToday({ date, today, branchParam }: { date: string
                         fetchApi<DashboardResponse>(`/api/dashboard?branch_id=${branch.branchId}&from=${date}&to=${date}`),
                         fetchApi<CoverageGapRow[]>(`/api/branches/${branch.branchId}/coverage?weekStart=${week}`),
                     ]);
-                    return { branchId: branch.branchId, name: branch.name, day: branchDay(schedule, date, gaps, roles), stats };
+                    return { branchId: branch.branchId, name: branch.name, day: branchDay(schedule, date, gaps, roleNames), stats };
                 }),
             ),
         ));

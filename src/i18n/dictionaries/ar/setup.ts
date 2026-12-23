@@ -175,7 +175,11 @@ export const roles: typeof enRoles = {
     who: "من",
     noOneYet: "لا أحد بعد",
     andMore: (n) => plural("ar", n, { one: "وشخص آخر", two: "وشخصان آخران", few: "و# أشخاص آخرين", other: "و# شخصًا آخر" }),
-    errors: { name: "يجب أن يكون الاسم من 3 إلى 50 حرفًا." },
+    arabicName: "الاسم بالعربية",
+    arabicNameOf: (role) => `الاسم بالعربية لـ ${isolate(role)}`,
+    editArabicNameOf: (role) => `تعديل الاسم بالعربية لـ ${isolate(role)}`,
+    notSet: "غير محدد",
+    errors: { name: "يجب أن يكون الاسم بالإنجليزية من 3 إلى 50 حرفًا.", nameAr: "يجب أن يكون الاسم بالعربية من حرفين إلى 50 حرفًا." },
 };
 
 export const schedulingRules: typeof enSchedulingRules = {

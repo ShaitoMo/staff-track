@@ -6,8 +6,8 @@ function user(userId: number, name: string, roleId: number, isActive = true): Sa
 }
 
 const roles = [
-    { roleId: 2, name: 'Staff' },
-    { roleId: 1, name: 'Cashier' },
+    { roleId: 2, name: 'Staff', nameAr: null },
+    { roleId: 1, name: 'Cashier', nameAr: null },
 ];
 
 describe('buildRoleMembers', () => {
@@ -16,6 +16,12 @@ describe('buildRoleMembers', () => {
 
         expect(result.map((role) => role.name)).toEqual(['Cashier', 'Staff']);
         expect(result[0].members.map((member) => member.name)).toEqual(['Amal', 'Zed']);
+    });
+
+    it("shows names in the viewer's language beside the stored pair the owner edits", () => {
+        const [role] = buildRoleMembers([{ roleId: 5, name: 'butcher', nameAr: 'لحام' }], [], 'ar');
+
+        expect(role).toMatchObject({ label: 'لحام', name: 'butcher', nameAr: 'لحام' });
     });
 
     it('leaves out inactive users', () => {

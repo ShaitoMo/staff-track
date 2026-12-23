@@ -1,5 +1,7 @@
 import { Prisma } from '@prisma/client';
+import type { Locale } from '@/i18n/locales';
 import { GuideFolderRepository } from '@/repository/guide-folder-repository';
+import { localText } from '@/lib/bilingual';
 import type { TaskAssigneeView, TaskReferenceView } from '@/types/task';
 
 /**
@@ -8,8 +10,8 @@ import type { TaskAssigneeView, TaskReferenceView } from '@/types/task';
  */
 export const taskLinksInclude = {
     assignee: { select: { userId: true, name: true, isActive: true } },
-    branchSection: { select: { isActive: true, sectionType: { select: { name: true } } } },
-    guideFolder: { select: { name: true } },
+    branchSection: { select: { isActive: true, sectionType: { select: { name: true, nameAr: true } } } },
+    guideFolder: { select: { name: true, nameAr: true } },
 } satisfies Prisma.TaskInclude;
 
 /** The same, for a `select` (which, unlike an `include`, must name the scalar ids it needs). */
@@ -35,13 +37,16 @@ export function toReferenceView(task: TaskLinksRow, foldersOffPath: ReadonlySet<
         return null;
     }
 
-    const section = task.branchSection.sectionType.name;
+    // section, then folder: each part resolved on its own, so one missing translation doesn't lose the other
+    const parts = [task.branchSection.sectionType, ...(task.guideFolder ? [task.guideFolder] : [])];
+    const pathIn = (locale: Locale) => parts.map((part) => localText(part.name, part.nameAr, locale)).join(' › ');
     const folderOff = task.guideFolderId !== null && foldersOffPath.has(task.guideFolderId);
 
     return {
         branch_section_id: task.branchSectionId,
         folder_id: task.guideFolderId,
-        name: task.guideFolder ? `${section} › ${task.guideFolder.name}` : section,
+        name: pathIn('en'),
+        name_ar: pathIn('ar'),
         active: task.branchSection.isActive && !folderOff,
     };
 }

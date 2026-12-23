@@ -4,7 +4,7 @@ import { MissedTaskList } from "@/components/tasks/missed-task-list";
 import { MyTaskList } from "@/components/tasks/my-task-list";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { getDictionary } from "@/i18n/server";
+import { getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
 import { fetchApi } from "@/lib/api-server";
 import { addDays } from "@/lib/coverage-rows";
@@ -32,7 +32,7 @@ function TaskGroup({ title, children }: { title: string; children: React.ReactNo
 export async function StaffTaskList({ userId }: { userId: number }) {
     const today = todayDateString();
     const tomorrow = addDays(today, 1);
-    const t = await getDictionary();
+    const { t, locale } = await getI18n();
 
     let pending: TaskInstanceListView[];
     let recent: TaskInstanceListView[];
@@ -57,12 +57,12 @@ export async function StaffTaskList({ userId }: { userId: number }) {
         throw error;
     }
 
-    const { doable, missed } = splitMissed(buildInstanceRows(pending, roles, userId, t.tasks), today);
+    const { doable, missed } = splitMissed(buildInstanceRows(pending, roles, userId, t.tasks, locale), today);
     const { today: todays, tomorrow: tomorrows } = splitByDay(doable, (row) => row.dueDate, today);
     const showBranch = new Set(pending.map((instance) => instance.task.branch_id)).size > 1;
 
     // buildInstanceRows sorts by branch then title; re-sort to the newest-first order this list wants
-    const doneRows = buildInstanceRows(recent, roles, userId, t.tasks)
+    const doneRows = buildInstanceRows(recent, roles, userId, t.tasks, locale)
         .toSorted((a, b) => (b.completedDate ?? "").localeCompare(a.completedDate ?? ""));
 
     return (

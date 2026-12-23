@@ -202,7 +202,7 @@ export async function StaffToday({ userId, branchIds }: { userId: number; branch
         today,
     );
     const now = shiftNow(shifts.today, machineClockOf(new Date()));
-    const { doable, missed } = splitMissed(buildInstanceRows(pending, roles, userId, t.tasks), today);
+    const { doable, missed } = splitMissed(buildInstanceRows(pending, roles, userId, t.tasks, locale), today);
     const tasks = splitByDay(doable, (row) => row.dueDate, today);
     const showBranch = branchIds.length > 1;
     const minutesMissed = missedMinutes(report);

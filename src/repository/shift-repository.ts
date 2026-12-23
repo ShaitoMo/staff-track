@@ -97,7 +97,7 @@ export class ShiftRepository {
             where: { branchId, shiftDate: { gte: from, lte: to } },
             include: {
                 user: { select: { name: true, roles: { select: { role: { select: { name: true } } }, orderBy: { roleId: 'asc' } } } },
-                role: { select: { name: true } },
+                role: { select: { name: true, nameAr: true } },
                 register: { select: { name: true } },
             },
             orderBy: [{ shiftDate: 'asc' }, { startTime: 'asc' }, { shiftId: 'asc' }],
@@ -108,6 +108,7 @@ export class ShiftRepository {
             user_id: shift.userId,
             user_name: shift.user.name,
             role_name: shift.role.name,
+            role_name_ar: shift.role.nameAr,
             user_role_names: shift.user.roles.map(({ role }) => role.name),
             shift_date: toDateOnlyString(shift.shiftDate),
             start_time: toTimeOnlyString(shift.startTime),
