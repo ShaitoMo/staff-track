@@ -578,7 +578,7 @@ function DayView({
     );
 }
 
-/** What a copy did, in the manager's terms; the three outcomes need different next steps. */
+/** What a copy did, in the manager's terms. An empty previous week is refused, so it arrives as an error instead. */
 function copyOutcome(created: number, skipped: number, t: Dictionary): string {
     if (created === 0) return t.schedule.copyNothingNew(skipped);
     return t.schedule.copied(created, skipped);

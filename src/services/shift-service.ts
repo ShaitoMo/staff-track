@@ -237,6 +237,7 @@ export class ShiftService {
      * even one running at the same moment (see ShiftRepository.copyIntoWeek). A shift from a period
      * takes that period's current hours, as one added by hand would; a custom-hours shift keeps its own,
      * and so does one whose period has since been turned off — copied as custom hours, not onto it.
+     * A previous week with no shifts at all is refused (EmptySourceWeekError).
      */
     static async copyWeek(data: CopyWeekInput & { created_by: number }): Promise<CopyWeekResult> {
         const targetFrom = data.week_start
