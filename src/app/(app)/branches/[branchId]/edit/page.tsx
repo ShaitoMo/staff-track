@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { BranchForm } from "@/components/branches/branch-form";
 import { AccessMessage } from "@/components/layout/access-message";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
+import { localText } from "@/lib/bilingual";
 import { fetchApi } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
@@ -17,7 +18,7 @@ export default async function EditBranchPage({
 }: {
     params: Promise<{ branchId: string }>;
 }) {
-    const [{ branchId: branchIdParam }, t] = await Promise.all([params, getDictionary()]);
+    const [{ branchId: branchIdParam }, { t, locale }] = await Promise.all([params, getI18n()]);
 
     if (!/^\d+$/.test(branchIdParam)) {
         return <AccessMessage title={t.branches.editTitle} message={t.branches.invalid} />;
@@ -46,11 +47,11 @@ export default async function EditBranchPage({
 
     return (
         <div className="flex flex-col gap-4">
-            <h1 className="text-xl font-semibold">{t.setup.editName(branch.name)}</h1>
+            <h1 className="text-xl font-semibold">{t.setup.editName(localText(branch.name, branch.nameAr, locale))}</h1>
             <BranchForm
                 mode="edit"
                 branchId={branchId}
-                initialValues={{ name: branch.name, location: branch.location ?? undefined }}
+                initialValues={{ name: branch.name, nameAr: branch.nameAr, location: branch.location ?? undefined }}
             />
         </div>
     );

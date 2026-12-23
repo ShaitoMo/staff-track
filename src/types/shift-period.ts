@@ -24,6 +24,7 @@ export type PeriodFiltersInput = z.infer<typeof PeriodFiltersSchema>
 export const CreatePeriodSchema = z.object({
     branchId: z.number().int().positive().nullable().optional(),
     name: z.string().trim().min(1).max(50),
+    nameAr: z.string().trim().min(1).max(50),
     defaultStart: TimeOnlySchema,
     defaultEnd: TimeOnlySchema,
     sortOrder: SortOrderSchema.optional(),
@@ -55,6 +56,7 @@ export type CreatePeriodInput = z.infer<typeof CreatePeriodSchema>
  */
 export const UpdatePeriodSchema = z.object({
     name: z.string().trim().min(1).max(50).optional(),
+    nameAr: z.string().trim().min(1).max(50).optional(),
     defaultStart: TimeOnlySchema.optional(),
     defaultEnd: TimeOnlySchema.optional(),
     sortOrder: SortOrderSchema.optional(),
@@ -100,6 +102,7 @@ export interface ShiftPeriodView {
     periodId: number
     branchId: number | null
     name: string
+    nameAr: string | null
     defaultStart: string
     defaultEnd: string
     sortOrder: number

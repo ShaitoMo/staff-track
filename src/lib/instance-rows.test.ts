@@ -41,6 +41,7 @@ function instance(overrides: {
             description_ar: null,
             branch_id: 1,
             branch_name: overrides.branch ?? 'Main',
+            branch_name_ar: null,
             assigned_to: overrides.assignee?.user_id ?? null,
             assigned_role_id: overrides.roleId ?? null,
             recurrence: overrides.recurrence ?? null,
@@ -117,12 +118,12 @@ describe('buildInstanceRows', () => {
             id: 1, title: 'Wipe shelf 4', description: 'Top to bottom', roleId: 3,
             reference: { branch_section_id: 4, folder_id: null, name: 'Bakery', name_ar: 'المخبز', active: true },
         });
-        const task = { ...source.task, title_ar: 'مسح الرف 4', description_ar: 'من الأعلى إلى الأسفل' };
+        const task = { ...source.task, branch_name_ar: 'الرئيسي', title_ar: 'مسح الرف 4', description_ar: 'من الأعلى إلى الأسفل' };
 
         const [row] = buildInstanceRows([{ ...source, task }], roles, 1, undefined, 'ar');
 
         expect(row).toMatchObject({
-            title: 'مسح الرف 4', description: 'من الأعلى إلى الأسفل', assignee: 'كاشير', referenceName: 'المخبز',
+            title: 'مسح الرف 4', description: 'من الأعلى إلى الأسفل', assignee: 'كاشير', referenceName: 'المخبز', branchName: 'الرئيسي',
         });
     });
 

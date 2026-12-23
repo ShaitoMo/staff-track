@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { getDictionary } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { buildRequirementGrid, sortPeriods } from "@/lib/coverage-rows";
 import { CoverageRequirementView } from "@/types/coverage-requirement";
 import { Role } from "@/types/role";
@@ -18,7 +18,7 @@ export async function CoverageSection({ branchId, roles }: { branchId: number; r
     try {
         [requirements, periods] = await Promise.all([
             fetchApi<CoverageRequirementView[]>(`/api/coverage-requirements?branchId=${branchId}`),
-            fetchApi<ShiftPeriodView[]>(`/api/periods?branchId=${branchId}`),
+            fetchLocalized<ShiftPeriodView>(`/api/periods?branchId=${branchId}`),
         ]);
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {

@@ -1,4 +1,4 @@
-import { branchRoster, myShifts } from '@/lib/staff-schedule';
+import { branchRoster, localizeSchedule, myShifts } from '@/lib/staff-schedule';
 import { BranchScheduleShift, BranchScheduleView } from '@/types/shift';
 
 const MON = '2026-09-28';
@@ -24,7 +24,8 @@ function schedule(branchId: number, branchName: string, shifts: BranchScheduleSh
     return {
         branch_id: branchId,
         branch_name: branchName,
-        periods: [{ period_id: 1, name: 'Morning' }, { period_id: 2, name: 'Evening' }],
+        branch_name_ar: null,
+        periods: [{ period_id: 1, name: 'Morning', name_ar: null }, { period_id: 2, name: 'Evening', name_ar: 'وردية المساء' }],
         shifts,
     };
 }
@@ -38,6 +39,16 @@ describe('myShifts', () => {
             expect.objectContaining({ shiftId: 3, branchName: 'Downtown', periodName: 'Evening' }),
             expect.objectContaining({ shiftId: 1, branchName: 'Main', periodName: 'Morning' }),
         ]);
+    });
+});
+
+describe('localizeSchedule', () => {
+    it("names the branch and periods in the viewer's language, a typed name winning over the word library", () => {
+        const local = localizeSchedule(schedule(1, 'Hamra', []), 'ar');
+
+        expect(local.branch_name).toBe('الحمرا');
+        expect(local.periods.map((period) => period.name)).toEqual(['صباحي', 'وردية المساء']);
+        expect(localizeSchedule(schedule(1, 'Hamra', []), 'en').branch_name).toBe('Hamra');
     });
 });
 

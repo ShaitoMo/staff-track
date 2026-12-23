@@ -3,11 +3,13 @@ import { CreateBranchSchema } from "@/types/branch";
 
 export interface BranchFormInput {
     name: string;
+    nameAr: string;
     location: string;
 }
 
 export interface BranchFormErrors {
     name?: string;
+    nameAr?: string;
     location?: string;
 }
 
@@ -25,13 +27,14 @@ export function validateBranchForm(
 
     const result = CreateBranchSchema.safeParse({
         name: input.name,
+        nameAr: input.nameAr,
         location: input.location || undefined,
     });
 
     if (!result.success) {
         for (const issue of result.error.issues) {
             const field = issue.path[0];
-            if (field === "name" || field === "location") {
+            if (field === "name" || field === "nameAr" || field === "location") {
                 errors[field] = messages[field];
             }
         }

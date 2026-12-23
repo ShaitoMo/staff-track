@@ -4,6 +4,7 @@ import { request } from "@/lib/api-client";
 export interface PeriodInput {
     branchId: number | null;
     name: string;
+    nameAr: string;
     defaultStart: string;
     defaultEnd: string;
     sortOrder: number;

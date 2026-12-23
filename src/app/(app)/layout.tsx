@@ -10,7 +10,7 @@ import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { StaffNav, StaffTabBar } from "@/components/layout/staff-nav";
 import { getI18n } from "@/i18n/server";
 import { localText } from "@/lib/bilingual";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { getBranchPreference, getSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             () => null,
         ),
         canManage
-            ? fetchApi<Branch[]>("/api/branches").then(
+            ? fetchLocalized<Branch>("/api/branches").then(
                   (branches) => branches,
                   () => [],
               )

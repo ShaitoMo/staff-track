@@ -1,5 +1,5 @@
 /**
- * Everyday supermarket words in both languages. Covers a role, task or shelf-guide name that was
+ * Everyday supermarket words in both languages. Covers a role, branch, period, task or shelf-guide name that was
  * only entered in one language, and fills the other field in the forms. Matched on the whole text, not
  * word by word, so nothing is ever half-translated. When an Arabic text appears twice, the first pair wins.
  */
@@ -31,6 +31,30 @@ export const WORD_LIBRARY: readonly (readonly [en: string, ar: string])[] = [
     ["Produce worker", "موظف الخضار والفواكه"],
     ["Fishmonger", "بائع سمك"],
     ["Maintenance", "صيانة"],
+
+    // shift periods
+    ["Morning", "صباحي"],
+    ["Mid-day", "منتصف النهار"],
+    ["Midday", "منتصف النهار"],
+    ["Afternoon", "بعد الظهر"],
+    ["Evening", "مسائي"],
+    ["Night", "ليلي"],
+
+    // branches, usually named after their area
+    ["Main branch", "الفرع الرئيسي"],
+    ["Beirut", "بيروت"],
+    ["Hamra", "الحمرا"],
+    ["Achrafieh", "الأشرفية"],
+    ["Verdun", "فردان"],
+    ["Dahieh", "الضاحية"],
+    ["Jounieh", "جونية"],
+    ["Jbeil", "جبيل"],
+    ["Tripoli", "طرابلس"],
+    ["Saida", "صيدا"],
+    ["Tyre", "مدينة صور"],
+    ["Nabatieh", "النبطية"],
+    ["Zahle", "زحلة"],
+    ["Baalbek", "بعلبك"],
 
     // shelf-guide areas
     ["Entrance", "المدخل"],

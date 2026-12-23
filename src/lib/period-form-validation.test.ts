@@ -1,6 +1,6 @@
 import { isPeriodFormValid, parseSortOrder, PeriodFormInput, validatePeriodForm } from '@/lib/period-form-validation';
 
-const valid: PeriodFormInput = { branch: 1, name: 'Morning', defaultStart: '07:00', defaultEnd: '15:00', sortOrder: '' };
+const valid: PeriodFormInput = { branch: 1, name: 'Morning', nameAr: 'صباحي', defaultStart: '07:00', defaultEnd: '15:00', sortOrder: '' };
 
 describe('validatePeriodForm', () => {
     it('accepts a branch period and a chain-wide one', () => {
@@ -19,6 +19,10 @@ describe('validatePeriodForm', () => {
     it('tells a missing name from one that is too long', () => {
         expect(validatePeriodForm({ ...valid, name: ' ' }).name).toBe('Enter a name.');
         expect(validatePeriodForm({ ...valid, name: 'a'.repeat(51) }).name).toBe('Name can be at most 50 characters.');
+    });
+
+    it.each(['', '   ', 'ص'.repeat(51)])('rejects the Arabic name %p, blaming only that field', (nameAr) => {
+        expect(Object.keys(validatePeriodForm({ ...valid, nameAr }))).toEqual(['nameAr']);
     });
 
     it('requires both times', () => {

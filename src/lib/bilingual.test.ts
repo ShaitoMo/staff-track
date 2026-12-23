@@ -1,4 +1,4 @@
-import { fillFromLibrary, localizeNames, localText } from "@/lib/bilingual";
+import { fillFromLibrary, localizeNames, localText, savedText } from "@/lib/bilingual";
 
 describe("localText", () => {
     it("shows the text entered for the viewer's language", () => {
@@ -19,6 +19,10 @@ describe("localText", () => {
         expect(localText("لحام", null, "en")).toBe("Butcher");
     });
 
+    it("doesn't take the everyday word for photos as the city of Tyre", () => {
+        expect(localText("صور", null, "en")).toBe("صور");
+    });
+
     it("shows the text as typed when nothing translates it", () => {
         expect(localText("Aisle 6 endcap", null, "ar")).toBe("Aisle 6 endcap");
     });
@@ -27,6 +31,14 @@ describe("localText", () => {
         expect(localText(null, "الرف العلوي", "en")).toBe("Top shelf");
         expect(localText(null, "صورة خاصة", "en")).toBe("صورة خاصة");
         expect(localText(null, null, "ar")).toBeNull();
+    });
+});
+
+describe("savedText", () => {
+    it("starts an edit with the saved names, covering a missing Arabic one from the word library", () => {
+        expect(savedText("Hamra", null)).toEqual({ en: "Hamra", ar: "الحمرا" });
+        expect(savedText("Hamra", "شارع الحمرا")).toEqual({ en: "Hamra", ar: "شارع الحمرا" });
+        expect(savedText("Aisle 6 endcap", null)).toEqual({ en: "Aisle 6 endcap", ar: "" });
     });
 });
 

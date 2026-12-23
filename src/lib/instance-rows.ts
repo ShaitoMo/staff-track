@@ -77,7 +77,7 @@ export function buildInstanceRows(
             recurring: instance.task.recurrence !== null,
             title: localText(instance.task.title, instance.task.title_ar, locale),
             description: localText(instance.task.description, instance.task.description_ar, locale),
-            branchName: instance.task.branch_name,
+            branchName: localText(instance.task.branch_name, instance.task.branch_name_ar, locale),
             assignee: instance.assignee?.name
                 ?? (roleId !== null ? (roleNames.get(roleId) ?? `#${roleId}`) : words.unassigned),
             assigneeInactive: instance.assignee?.active === false,

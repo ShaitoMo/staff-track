@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchLocalized } from "@/lib/api-server";
 import { buildPeriodRows } from "@/lib/period-rows";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSelectedBranchId, getSession } from "@/lib/session";
@@ -28,12 +28,12 @@ export default async function PeriodsPage({
     let periodsByBranch: ShiftPeriodView[][];
 
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
         branchId = await getSelectedBranchId(branch, branches);
         const shown = branchId !== undefined ? branches.filter((b) => b.branchId === branchId) : branches;
         // inactive ones too: this page is where they get turned back on
         periodsByBranch = await Promise.all(
-            shown.map((b) => fetchApi<ShiftPeriodView[]>(`/api/periods?branchId=${b.branchId}&includeInactive=true`)),
+            shown.map((b) => fetchLocalized<ShiftPeriodView>(`/api/periods?branchId=${b.branchId}&includeInactive=true`)),
         );
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {

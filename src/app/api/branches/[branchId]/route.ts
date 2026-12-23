@@ -3,6 +3,7 @@ import { BranchService } from '@/services/branch-service'
 import { BranchUpdateSchema } from '@/types/branch'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
+import { DuplicateBranchNameError } from '@/exceptions/duplicate-branch-name-error'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { logger } from '@/lib/logger'
 import { appErrorResponse, internalErrorResponse, invalidIdResponse } from '@/lib/error-response'
@@ -82,6 +83,9 @@ export async function PATCH(
         }
         if (error instanceof BranchNotFoundError) {
             return appErrorResponse(error, 404)
+        }
+        if (error instanceof DuplicateBranchNameError) {
+            return appErrorResponse(error, 409)
         }
         logger.error({ err: error }, 'Failed to update branch')
         return internalErrorResponse('Failed to update branch')

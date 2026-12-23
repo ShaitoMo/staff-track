@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { AccessMessage } from "@/components/layout/access-message";
 import { PeriodForm } from "@/components/periods/period-form";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { getDictionary, getI18n } from "@/i18n/server";
+import { localText } from "@/lib/bilingual";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -18,7 +19,7 @@ export default async function EditPeriodPage({
 }: {
     params: Promise<{ periodId: string }>;
 }) {
-    const [{ periodId: periodIdParam }, t] = await Promise.all([params, getDictionary()]);
+    const [{ periodId: periodIdParam }, { t, locale }] = await Promise.all([params, getI18n()]);
 
     if (!/^\d+$/.test(periodIdParam)) {
         return <AccessMessage title={t.periods.editTitle} message={t.periods.invalid} />;
@@ -31,7 +32,7 @@ export default async function EditPeriodPage({
     try {
         [period, branches] = await Promise.all([
             fetchApi<ShiftPeriodView>(`/api/periods/${periodId}`),
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
         ]);
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {
@@ -52,7 +53,7 @@ export default async function EditPeriodPage({
 
     return (
         <div className="flex flex-col gap-4">
-            <h1 className="text-xl font-semibold">{t.setup.editName(period.name)}</h1>
+            <h1 className="text-xl font-semibold">{t.setup.editName(localText(period.name, period.nameAr, locale))}</h1>
             <PeriodForm
                 mode="edit"
                 branches={branches}
@@ -61,6 +62,7 @@ export default async function EditPeriodPage({
                 initialValues={{
                     branch: period.branchId ?? "chain-wide",
                     name: period.name,
+                    nameAr: period.nameAr,
                     defaultStart: period.defaultStart,
                     defaultEnd: period.defaultEnd,
                     sortOrder: period.sortOrder,

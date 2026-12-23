@@ -7,7 +7,7 @@ An internal ops tool for a multi-branch market chain: scheduling, task tracking,
 ### Text in two languages
 
 **Word library**:
-The built-in list of everyday supermarket words in English and Arabic. It covers a Role, Task or shelf-guide name entered in only one language, and fills in the other field on the forms. What a person typed always wins over it.
+The built-in list of everyday supermarket words in English and Arabic. It covers a Role, Branch, Shift Period, Task or shelf-guide name entered in only one language, and fills in the other field on the forms. What a person typed always wins over it.
 _Avoid_: Dictionary (that is the interface's own strings), Auto-translate
 
 ### People & Access

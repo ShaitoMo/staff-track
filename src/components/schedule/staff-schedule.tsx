@@ -6,12 +6,11 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { getI18n } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchSchedule } from "@/lib/api-server";
 import { formatDay, mondayOf, weekDates } from "@/lib/coverage-rows";
 import { todayDateString } from "@/lib/instance-rows";
 import { branchRoster, MyShift, myShifts, RosterDay } from "@/lib/staff-schedule";
 import { cn } from "@/lib/utils";
-import { BranchScheduleView } from "@/types/shift";
 
 function MyShiftList({ shifts, today, showBranch, t, locale }: { shifts: MyShift[]; today: string; showBranch: boolean; t: Dictionary; locale: Locale }) {
     if (shifts.length === 0) {
@@ -127,7 +126,7 @@ export async function StaffSchedule({
     // Settled, not all-or-nothing: one branch failing to load shouldn't hide the others, or the
     // viewer's own shifts there. Only when every branch fails does the error boundary take over.
     const results = await Promise.allSettled(
-        branchIds.map((branchId) => fetchApi<BranchScheduleView>(`/api/branches/${branchId}/schedule?week_start=${weekStart}`)),
+        branchIds.map((branchId) => fetchSchedule(branchId, weekStart)),
     );
     const { values: schedules, failed } = settledOrThrow(results);
 

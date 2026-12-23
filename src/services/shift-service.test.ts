@@ -266,7 +266,7 @@ describe('copyWeek', () => {
     });
 
     const period = (periodId: number, defaultStart: string, defaultEnd: string) =>
-        ({ periodId, branchId: 1, name: 'Morning', defaultStart, defaultEnd, sortOrder: 1, active: true }) as ShiftPeriodView;
+        ({ periodId, branchId: 1, name: 'Morning', nameAr: null, defaultStart, defaultEnd, sortOrder: 1, active: true }) as ShiftPeriodView;
 
     /** Stands in for the transaction: hands `plan` what is already booked and records what it would insert. */
     function bookedInTarget(booked: ShiftView[]): () => NewShiftRow[] {

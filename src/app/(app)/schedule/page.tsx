@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { mondayOf } from "@/lib/coverage-rows";
 import { parseDateParam, todayDateString } from "@/lib/instance-rows";
 import { localizeNames } from "@/lib/bilingual";
@@ -97,7 +97,7 @@ export default async function SchedulePage({
 
     try {
         [branches, roles] = await Promise.all([
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
         ]);
     } catch (error) {

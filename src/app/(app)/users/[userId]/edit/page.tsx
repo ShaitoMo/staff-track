@@ -7,7 +7,7 @@ import { UserForm } from "@/components/users/user-form";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { localizeNames } from "@/lib/bilingual";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -44,7 +44,7 @@ export default async function EditUserPage({
         [targetUser, roles, branches, userBranches] = await Promise.all([
             fetchApi<SafeUser>(`/api/users/${userId}`),
             fetchApi<Role[]>("/api/roles"),
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<UserBranch[]>(`/api/user-branches?userId=${userId}`),
         ]);
     } catch (error) {

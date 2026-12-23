@@ -8,7 +8,7 @@ import { UserCards } from "@/components/users/user-cards";
 import { UserTable } from "@/components/users/user-table";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary, getI18n } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSelectedBranchId, getSession } from "@/lib/session";
 import { TOUCH_HEIGHT } from "@/lib/touch";
@@ -43,7 +43,7 @@ export default async function UsersPage({
     try {
         [roles, branches, userBranches] = await Promise.all([
             fetchApi<Role[]>("/api/roles"),
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<UserBranch[]>("/api/user-branches"),
         ]);
         // the top bar's branch is checked against the branches the API scoped to this viewer first

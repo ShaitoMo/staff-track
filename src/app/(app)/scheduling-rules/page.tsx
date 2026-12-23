@@ -5,7 +5,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { ApiError } from "@/lib/api-client";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { localizeNames } from "@/lib/bilingual";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { sortPeriods } from "@/lib/coverage-rows";
 import { getSelectedBranchId } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -24,7 +24,7 @@ export default async function SchedulingRulesPage({ searchParams }: { searchPara
 
     let branches: Branch[];
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {
             return <AccessMessage title={t.schedulingRules.title} message={t.schedulingRules.noAccess} />;
@@ -60,7 +60,7 @@ export default async function SchedulingRulesPage({ searchParams }: { searchPara
         [rules, users, periods, roles] = await Promise.all([
             fetchApi<ScheduleRules>(`/api/schedule-rules?branchId=${branchId}`),
             fetchApi<SafeUser[]>(`/api/users?branch_id=${branchId}`),
-            fetchApi<ShiftPeriodView[]>(`/api/periods?branchId=${branchId}`),
+            fetchLocalized<ShiftPeriodView>(`/api/periods?branchId=${branchId}`),
             fetchApi<Role[]>("/api/roles"),
         ]);
     } catch (error) {

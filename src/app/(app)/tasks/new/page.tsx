@@ -4,7 +4,7 @@ import { TaskForm } from "@/components/tasks/task-form";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { localizeNames } from "@/lib/bilingual";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { Branch } from "@/types/branch";
 import { Role } from "@/types/role";
@@ -24,7 +24,7 @@ export default async function NewTaskPage() {
 
     try {
         [branches, roles, users, userBranches] = await Promise.all([
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
             fetchApi<SafeUser[]>("/api/users"),
             fetchApi<UserBranch[]>("/api/user-branches"),

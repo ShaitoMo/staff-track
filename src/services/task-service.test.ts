@@ -274,7 +274,7 @@ describe('createTask — the shelf-guide reference must be live at the task\'s b
     const createTask = TasksRepository.createTask as jest.Mock;
 
     const section = (overrides: Partial<BranchSectionView> = {}): BranchSectionView => ({
-        branchSectionId: 4, branchId: BRANCH_ID, branchName: 'Hamra', sectionTypeId: 2, name: 'Dairy fridge', nameAr: null, displayOrder: 0, isActive: true,
+        branchSectionId: 4, branchId: BRANCH_ID, branchName: 'Hamra', branchNameAr: null, sectionTypeId: 2, name: 'Dairy fridge', nameAr: null, displayOrder: 0, isActive: true,
         ...overrides,
     });
     const folder = (branchSectionId = 4, isActive = true) => ({ view: { folderId: 9, branchSectionId, isActive } });

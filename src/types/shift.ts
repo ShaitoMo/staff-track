@@ -237,8 +237,9 @@ export interface BranchScheduleShift {
 export interface BranchScheduleView {
     branch_id: number;
     branch_name: string;
+    branch_name_ar: string | null;
     /** In schedule order (sort order, then name). */
-    periods: { period_id: number; name: string }[];
+    periods: { period_id: number; name: string; name_ar: string | null }[];
     shifts: BranchScheduleShift[];
 }
 

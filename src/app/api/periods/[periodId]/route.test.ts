@@ -23,6 +23,7 @@ const period = (branchId: number | null): ShiftPeriodView => ({
     periodId: 3,
     branchId,
     name: 'Morning',
+    nameAr: null,
     defaultStart: '07:00',
     defaultEnd: '15:00',
     sortOrder: 1,

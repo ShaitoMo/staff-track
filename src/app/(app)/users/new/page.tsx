@@ -4,7 +4,7 @@ import { UserForm } from "@/components/users/user-form";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { localizeNames } from "@/lib/bilingual";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -28,7 +28,7 @@ export default async function NewUserPage() {
     try {
         [roles, branches] = await Promise.all([
             fetchApi<Role[]>("/api/roles"),
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
         ]);
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {

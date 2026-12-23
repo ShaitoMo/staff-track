@@ -145,10 +145,10 @@ interface Person {
   inactive?: boolean;
 }
 
-const BRANCHES: Record<BranchKey, { name: string; location: string; registers: number }> = {
-  hamra: { name: "Hamra", location: "Hamra Street, Beirut", registers: 4 },
-  achrafieh: { name: "Achrafieh", location: "Sassine Square, Achrafieh", registers: 3 },
-  jounieh: { name: "Jounieh", location: "Fouad Chehab Highway, Jounieh", registers: 2 },
+const BRANCHES: Record<BranchKey, { name: string; nameAr: string; location: string; registers: number }> = {
+  hamra: { name: "Hamra", nameAr: "الحمرا", location: "Hamra Street, Beirut", registers: 4 },
+  achrafieh: { name: "Achrafieh", nameAr: "الأشرفية", location: "Sassine Square, Achrafieh", registers: 3 },
+  jounieh: { name: "Jounieh", nameAr: "جونية", location: "Fouad Chehab Highway, Jounieh", registers: 2 },
 };
 
 const PEOPLE: Person[] = [
@@ -344,7 +344,7 @@ async function main() {
   const branchId = {} as Record<BranchKey, number>;
   const registerIds = {} as Record<BranchKey, number[]>;
   for (const [key, branch] of Object.entries(BRANCHES) as [BranchKey, (typeof BRANCHES)[BranchKey]][]) {
-    const created = await prisma.branch.create({ data: { name: branch.name, location: branch.location } });
+    const created = await prisma.branch.create({ data: { name: branch.name, nameAr: branch.nameAr, location: branch.location } });
     branchId[key] = created.branchId;
     const registers = await prisma.register.createManyAndReturn({
       data: Array.from({ length: branch.registers }, (_, i) => ({ branchId: created.branchId, name: `Register ${i + 1}` })),
@@ -386,12 +386,12 @@ async function main() {
   const owner = staff.find((p) => p.role === "owner")!;
 
   // ---------- Periods and coverage ----------
-  const chainMorning = await prisma.shiftPeriod.create({ data: { name: "Morning", defaultStart: time("07:00"), defaultEnd: time("15:00"), sortOrder: 1 } });
-  const chainEvening = await prisma.shiftPeriod.create({ data: { name: "Evening", defaultStart: time("15:00"), defaultEnd: time("23:00"), sortOrder: 2 } });
+  const chainMorning = await prisma.shiftPeriod.create({ data: { name: "Morning", nameAr: "صباحي", defaultStart: time("07:00"), defaultEnd: time("15:00"), sortOrder: 1 } });
+  const chainEvening = await prisma.shiftPeriod.create({ data: { name: "Evening", nameAr: "مسائي", defaultStart: time("15:00"), defaultEnd: time("23:00"), sortOrder: 2 } });
   // Jounieh opens an hour later, so it has its own version of the morning slot
-  const jouniehMorning = await prisma.shiftPeriod.create({ data: { branchId: branchId.jounieh, name: "Morning", defaultStart: time("08:00"), defaultEnd: time("16:00"), sortOrder: 1 } });
+  const jouniehMorning = await prisma.shiftPeriod.create({ data: { branchId: branchId.jounieh, name: "Morning", nameAr: "صباحي", defaultStart: time("08:00"), defaultEnd: time("16:00"), sortOrder: 1 } });
   // retired last week: old shifts keep it, new ones can't pick it
-  const midDay = await prisma.shiftPeriod.create({ data: { name: "Mid-day", defaultStart: time("11:00"), defaultEnd: time("19:00"), sortOrder: 3, active: false } });
+  const midDay = await prisma.shiftPeriod.create({ data: { name: "Mid-day", nameAr: "منتصف النهار", defaultStart: time("11:00"), defaultEnd: time("19:00"), sortOrder: 3, active: false } });
 
   const hours = {
     Morning: (branch: BranchKey) => (branch === "jounieh" ? { period: jouniehMorning, start: "08:00", end: "16:00" } : { period: chainMorning, start: "07:00", end: "15:00" }),

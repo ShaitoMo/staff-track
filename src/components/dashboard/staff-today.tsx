@@ -10,7 +10,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchSchedule } from "@/lib/api-server";
 import { formatMinutes, missedMinutes } from "@/lib/attendance-rows";
 import { addDays, formatDay, mondayOf } from "@/lib/coverage-rows";
 import { buildInstanceRows, type InstanceRow, todayDateString } from "@/lib/instance-rows";
@@ -169,7 +169,7 @@ export async function StaffToday({ userId, branchIds }: { userId: number; branch
             Promise.allSettled(
                 branchIds.map((branchId) =>
                     Promise.all(
-                        weeks.map((week) => fetchApi<BranchScheduleView>(`/api/branches/${branchId}/schedule?week_start=${week}`)),
+                        weeks.map((week) => fetchSchedule(branchId, week)),
                     ),
                 ),
             ),

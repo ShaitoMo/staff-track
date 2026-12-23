@@ -26,9 +26,10 @@ function schedule(shifts: BranchScheduleShift[]): BranchScheduleView {
     return {
         branch_id: 1,
         branch_name: 'Main',
+        branch_name_ar: null,
         periods: [
-            { period_id: 1, name: 'Morning' },
-            { period_id: 2, name: 'Evening' },
+            { period_id: 1, name: 'Morning', name_ar: null },
+            { period_id: 2, name: 'Evening', name_ar: null },
         ],
         shifts,
     };

@@ -4,7 +4,7 @@ import { TaskForm } from "@/components/tasks/task-form";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { localizeNames } from "@/lib/bilingual";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { taskToEditableState } from "@/lib/task-form-validation";
 import { Branch } from "@/types/branch";
@@ -33,7 +33,7 @@ export default async function EditTaskPage({ params }: { params: Promise<{ taskI
     try {
         [task, branches, roles, users, userBranches] = await Promise.all([
             fetchApi<TaskWire>(`/api/tasks/${taskId}`),
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
             fetchApi<SafeUser[]>("/api/users"),
             fetchApi<UserBranch[]>("/api/user-branches"),

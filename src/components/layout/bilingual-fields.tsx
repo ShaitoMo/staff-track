@@ -4,13 +4,9 @@ import { useState } from "react";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n/client";
-import { fillFromLibrary } from "@/lib/bilingual";
+import { type BilingualText, fillFromLibrary } from "@/lib/bilingual";
 
-/** One text as typed in each language. */
-export interface BilingualText {
-    en: string;
-    ar: string;
-}
+export type { BilingualText };
 
 export const EMPTY_TEXT: BilingualText = { en: "", ar: "" };
 
@@ -70,12 +66,13 @@ export function BilingualFields({
                     maxLength={maxLength}
                     disabled={disabled}
                     aria-invalid={!!error || undefined}
+                    aria-describedby={error ? `${fieldId}-error` : undefined}
                     className={className}
                     onChange={(event) => { setTypedIn(language); onChange({ ...value, [language]: event.target.value }); }}
                     onBlur={fillOther}
                     onKeyDown={(event) => { if (event.key === "Enter") fillOther(); }}
                 />
-                <FieldError>{error}</FieldError>
+                <FieldError id={`${fieldId}-error`}>{error}</FieldError>
             </Field>
         );
     });

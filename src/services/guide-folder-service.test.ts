@@ -14,7 +14,7 @@ const createFolder = GuideFolderRepository.createFolder as jest.Mock;
 const reactivateFolder = GuideFolderRepository.reactivateFolder as jest.Mock;
 
 const section = (isActive = true): BranchSectionView => ({
-    branchSectionId: 4, branchId: 1, branchName: 'Hamra', sectionTypeId: 2, name: 'Dairy fridge', nameAr: null, displayOrder: 0, isActive,
+    branchSectionId: 4, branchId: 1, branchName: 'Hamra', branchNameAr: null, sectionTypeId: 2, name: 'Dairy fridge', nameAr: null, displayOrder: 0, isActive,
 });
 
 const folder = (overrides: Partial<GuideFolderRecord> & { branchSectionId?: number; isActive?: boolean } = {}): GuideFolderRecord => ({

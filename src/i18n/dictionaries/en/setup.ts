@@ -81,7 +81,8 @@ export const branches = {
     noChanges: "No changes to save.",
     createBranch: "Create branch",
     errors: {
-        name: "Name must be between 3 and 50 characters.",
+        name: "English name must be 3 to 50 characters.",
+        nameAr: "Arabic name must be 2 to 50 characters.",
         location: "Location must be between 3 and 100 characters.",
         locationCleared: "Location can't be cleared once set.",
     },
@@ -143,6 +144,7 @@ export const periods = {
         branch: "Pick a branch, or all branches.",
         name: "Enter a name.",
         nameTooLong: "Name can be at most 50 characters.",
+        nameAr: "Enter the Arabic name, up to 50 characters.",
         defaultStart: "Pick a start time.",
         defaultEnd: "Pick an end time after the start.",
         sortOrder: "Order must be a whole number from 0 to 999.",

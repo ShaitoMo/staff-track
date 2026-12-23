@@ -183,7 +183,7 @@ Every create/edit page (tasks, users, branches, registers, periods) is one `Form
 - **Touch:** on a coarse pointer the card's inputs, select triggers and footer button grow to 44px; a mouse keeps the dense 32px.
 - **New credentials:** a form that creates someone else's login sets `autoComplete="off"` on the phone and `new-password` on the password, so the browser doesn't fill in the signed-in manager's own.
 - The roles page's "New role" stays an inline form: it adds one row to the table above it, not a page.
-- **Text in both languages** (role, task and shelf-guide names) is two fields side by side, English then Arabic, through `BilingualFields` (`src/components/layout/bilingual-fields.tsx`); each keeps its own language's direction whatever the site's.
+- **Text in both languages** (role, branch, period, task and shelf-guide names) is two fields side by side, English then Arabic, through `BilingualFields` (`src/components/layout/bilingual-fields.tsx`); each keeps its own language's direction whatever the site's.
 
 ### Alerts
 - **Style:** `variant="destructive"` — `Card`-colored background, destructive-red icon and text, used for the login page's "Invalid phone or password" message. No decorative border color beyond the default.

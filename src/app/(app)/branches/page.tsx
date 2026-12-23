@@ -6,7 +6,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { BranchTable } from "@/components/branches/branch-table";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -22,7 +22,7 @@ export default async function BranchesPage() {
     let branches: Branch[];
 
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {
             return <AccessMessage title={t.branches.title} message={t.branches.noAccess} />;

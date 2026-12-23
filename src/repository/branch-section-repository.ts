@@ -6,7 +6,7 @@ import { BranchSectionNotFoundError } from '@/exceptions/branch-section-not-foun
 
 const sectionInclude = {
     sectionType: { select: { name: true, nameAr: true } },
-    branch: { select: { name: true } },
+    branch: { select: { name: true, nameAr: true } },
 } satisfies Prisma.BranchSectionInclude
 
 type SectionRow = Prisma.BranchSectionGetPayload<{ include: typeof sectionInclude }>
@@ -102,6 +102,7 @@ export class BranchSectionRepository {
             branchSectionId: row.branchSectionId,
             branchId: row.branchId,
             branchName: row.branch.name,
+            branchNameAr: row.branch.nameAr,
             sectionTypeId: row.sectionTypeId,
             name: row.sectionType.name,
             nameAr: row.sectionType.nameAr,

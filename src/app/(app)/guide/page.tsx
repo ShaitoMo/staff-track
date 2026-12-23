@@ -7,8 +7,8 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { getDictionary, getI18n } from "@/i18n/server";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { fetchApi } from "@/lib/api-server";
-import { localizeNames } from "@/lib/bilingual";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
+import { localizeNames, localText } from "@/lib/bilingual";
 import { canEditGuide, OWNER_ROLE } from "@/lib/rbac";
 import { getSelectedBranchId, getSession } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -31,7 +31,7 @@ export default async function GuidePage({ searchParams }: { searchParams: Promis
 
     const { branch } = await searchParams;
     const [branches, types] = await Promise.all([
-        fetchApi<Branch[]>("/api/branches"),
+        fetchLocalized<Branch>("/api/branches"),
         fetchApi<SectionTypeView[]>("/api/section-types"),
     ]);
     const branchId = await getSelectedBranchId(branch, branches);
@@ -102,7 +102,7 @@ async function StaffGuide({ branchIds, t, locale }: { branchIds: number[]; t: Di
             ) : (
                 withSections.map((sections) => (
                     <section key={sections[0].branchId} className="flex flex-col gap-2">
-                        <h2 className="text-base font-semibold">{sections[0].branchName}</h2>
+                        <h2 className="text-base font-semibold"><bdi>{localText(sections[0].branchName, sections[0].branchNameAr, locale)}</bdi></h2>
                         <GuideLinkList items={toLinks(sections, locale)} kind="section" />
                     </section>
                 ))

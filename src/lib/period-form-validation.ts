@@ -7,6 +7,7 @@ export type PeriodBranchChoice = number | "chain-wide" | null;
 export interface PeriodFormInput {
     branch: PeriodBranchChoice;
     name: string;
+    nameAr: string;
     defaultStart: string;
     defaultEnd: string;
     /** As typed; empty means 0, the server's default. */
@@ -16,6 +17,7 @@ export interface PeriodFormInput {
 export interface PeriodFormErrors {
     branch?: string;
     name?: string;
+    nameAr?: string;
     defaultStart?: string;
     defaultEnd?: string;
     sortOrder?: string;
@@ -46,6 +48,7 @@ export function validatePeriodForm(
     const sortOrder = parseSortOrder(input.sortOrder);
     const result = CreatePeriodSchema.safeParse({
         name: input.name,
+        nameAr: input.nameAr,
         defaultStart: input.defaultStart,
         defaultEnd: input.defaultEnd,
         sortOrder: sortOrder ?? undefined,
@@ -54,7 +57,7 @@ export function validatePeriodForm(
     if (!result.success) {
         for (const issue of result.error.issues) {
             const field = issue.path[0];
-            if (field === "name" || field === "defaultStart" || field === "defaultEnd" || field === "sortOrder") {
+            if (field === "name" || field === "nameAr" || field === "defaultStart" || field === "defaultEnd" || field === "sortOrder") {
                 errors[field] = field === "name" && issue.code === "too_big" ? messages.nameTooLong : messages[field];
             }
         }

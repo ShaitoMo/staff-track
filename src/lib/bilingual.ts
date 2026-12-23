@@ -14,7 +14,7 @@ const LIBRARY: Record<Locale, ReadonlyMap<string, string>> = {
 };
 
 /**
- * Text people typed (a role, task or shelf-guide name) in the viewer's language: what was entered
+ * Text people typed (a role, branch, period, task or shelf-guide name) in the viewer's language: what was entered
  * for it, else the word library's translation of the other one, else the other one as typed.
  */
 export function localText(text: string, textAr: string | null, locale: Locale): string;
@@ -27,6 +27,17 @@ export function localText(text: string | null, textAr: string | null, locale: Lo
     // `text` can itself be Arabic: names from before there were two fields are in whichever language was typed
     const typed = text || textAr;
     return typed ? LIBRARY[locale].get(normalize(typed)) ?? typed : null;
+}
+
+/** One text as typed in each language. */
+export interface BilingualText {
+    en: string;
+    ar: string;
+}
+
+/** What an edit form starts with: the names as saved, a missing Arabic one covered from the word library. */
+export function savedText(name: string, nameAr: string | null): BilingualText {
+    return { en: name, ar: nameAr ?? fillFromLibrary(name, "", "ar") };
 }
 
 /** The same items with each `name` in the viewer's language. For display only: role checks compare the stored name. */

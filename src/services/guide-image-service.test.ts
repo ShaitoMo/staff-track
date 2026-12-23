@@ -31,7 +31,7 @@ const remove = deletePhoto as jest.Mock;
 const section = (overrides: Partial<BranchSectionView> = {}): BranchSectionView => ({
     branchSectionId: 4,
     branchId: 1,
-    branchName: 'Hamra',
+    branchName: 'Hamra', branchNameAr: null,
     sectionTypeId: 2,
     name: 'Dairy fridge',
     nameAr: null,

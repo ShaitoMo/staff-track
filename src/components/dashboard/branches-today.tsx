@@ -8,7 +8,7 @@ import { isolate } from "@/i18n/locales";
 import { getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
 import { localizeNames } from "@/lib/bilingual";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized, fetchSchedule } from "@/lib/api-server";
 import { getSelectedBranchId } from "@/lib/session";
 import { mondayOf } from "@/lib/coverage-rows";
 import { BranchDay, branchDay, DayPeriod } from "@/lib/dashboard-day";
@@ -19,7 +19,6 @@ import { Branch } from "@/types/branch";
 import { CoverageGapRow } from "@/types/coverage-gap";
 import { DashboardResponse } from "@/types/dashboard";
 import { Role } from "@/types/role";
-import { BranchScheduleView } from "@/types/shift";
 
 interface BranchSummary {
     branchId: number;
@@ -211,7 +210,7 @@ export async function BranchesToday({ date, today, branchParam }: { date: string
     let roles: Role[];
 
     try {
-        [branches, roles] = await Promise.all([fetchApi<Branch[]>("/api/branches"), fetchApi<Role[]>("/api/roles")]);
+        [branches, roles] = await Promise.all([fetchLocalized<Branch>("/api/branches"), fetchApi<Role[]>("/api/roles")]);
     } catch (error) {
         // a role changed within the token's 10 minutes
         if (error instanceof ApiError && error.status === 403) {
@@ -244,7 +243,7 @@ export async function BranchesToday({ date, today, branchParam }: { date: string
             await Promise.allSettled(
                 shown.map(async (branch): Promise<BranchSummary> => {
                     const [schedule, stats, gaps] = await Promise.all([
-                        fetchApi<BranchScheduleView>(`/api/branches/${branch.branchId}/schedule?week_start=${week}`),
+                        fetchSchedule(branch.branchId, week),
                         fetchApi<DashboardResponse>(`/api/dashboard?branch_id=${branch.branchId}&from=${date}&to=${date}`),
                         fetchApi<CoverageGapRow[]>(`/api/branches/${branch.branchId}/coverage?weekStart=${week}`),
                     ]);

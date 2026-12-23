@@ -115,6 +115,7 @@ interface TaskInstanceBase {
         description_ar: string | null;
         branch_id: number;
         branch_name: string;
+        branch_name_ar: string | null;
         assigned_to: number | null;
         assigned_role_id: number | null;
         recurrence: string | null;

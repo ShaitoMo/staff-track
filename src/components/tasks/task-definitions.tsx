@@ -4,7 +4,7 @@ import { TaskTable } from "@/components/tasks/task-table";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ApiError } from "@/lib/api-client";
 import { getI18n } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { Branch } from "@/types/branch";
 import { Role } from "@/types/role";
 import { TaskViewWire } from "@/types/task";
@@ -20,7 +20,7 @@ export async function TaskDefinitions({ branchId }: { branchId?: number }) {
     try {
         [tasks, branches, roles] = await Promise.all([
             fetchApi<TaskViewWire[]>("/api/tasks"),
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
         ]);
     } catch (error) {

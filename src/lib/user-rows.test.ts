@@ -12,8 +12,8 @@ const roles: Role[] = [
 ];
 
 const branches: Branch[] = [
-    { branchId: 10, name: 'Main Branch' },
-    { branchId: 20, name: 'Downtown Branch' },
+    { branchId: 10, name: 'Main Branch', nameAr: null },
+    { branchId: 20, name: 'Downtown Branch', nameAr: null },
 ];
 
 function user(overrides: Partial<SafeUser> & Pick<SafeUser, 'userId' | 'name' | 'roleId'>): SafeUser {

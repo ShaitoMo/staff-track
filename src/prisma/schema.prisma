@@ -101,6 +101,7 @@ model User {
 model Branch {
   branchId Int     @id @default(autoincrement()) @map("branch_id")
   name     String  @db.VarChar
+  nameAr   String? @map("name_ar") @db.VarChar
   location String? @db.VarChar
 
   userBranches UserBranch[]
@@ -210,6 +211,7 @@ model ShiftPeriod {
   periodId     Int      @id @default(autoincrement()) @map("period_id")
   branchId     Int?     @map("branch_id") // NULL = applies to all branches
   name         String   @db.VarChar // 'Morning', 'Evening'
+  nameAr       String?  @map("name_ar") @db.VarChar
   defaultStart DateTime @map("default_start") @db.Time
   defaultEnd   DateTime @map("default_end") @db.Time
   sortOrder    Int      @default(0) @map("sort_order")

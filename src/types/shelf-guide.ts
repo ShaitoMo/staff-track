@@ -55,6 +55,7 @@ export interface BranchSectionView {
     branchSectionId: number
     branchId: number
     branchName: string // so staff, who can't read /api/branches, can tell their branches apart
+    branchNameAr: string | null
     sectionTypeId: number
     name: string // the section type's name
     nameAr: string | null

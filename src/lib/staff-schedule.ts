@@ -36,6 +36,15 @@ export interface RosterDay {
     groups: RosterGroup[];
 }
 
+/** The schedule with its branch and periods named in the viewer's language; each shift's role is named by `branchRoster`. */
+export function localizeSchedule(schedule: BranchScheduleView, locale: Locale): BranchScheduleView {
+    return {
+        ...schedule,
+        branch_name: localText(schedule.branch_name, schedule.branch_name_ar, locale),
+        periods: schedule.periods.map((period) => ({ ...period, name: localText(period.name, period.name_ar, locale) })),
+    };
+}
+
 function periodNames(schedule: BranchScheduleView): Map<number, string> {
     return new Map(schedule.periods.map((period) => [period.period_id, period.name]));
 }

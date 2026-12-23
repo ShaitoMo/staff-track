@@ -8,7 +8,7 @@ import { TaskInstances } from "@/components/tasks/task-instances";
 import { buttonVariants } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchLocalized } from "@/lib/api-server";
 import { parseDateParam } from "@/lib/instance-rows";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { CHOSEN } from "@/lib/selection";
@@ -33,7 +33,7 @@ export default async function TasksPage({
     }
 
     // a failed read leaves every branch selected; the views below then show their own access message
-    const branches = await fetchApi<Branch[]>("/api/branches").catch((): Branch[] => []);
+    const branches = await fetchLocalized<Branch>("/api/branches").catch((): Branch[] => []);
     const branchId = await getSelectedBranchId(branch, branches);
     const showInstances = view === "instances";
     const date = parseDateParam(dateParam);

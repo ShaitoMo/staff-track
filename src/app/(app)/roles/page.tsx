@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary, getI18n } from "@/i18n/server";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { localizeNames } from "@/lib/bilingual";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { buildRoleMembers } from "@/lib/role-members";
@@ -42,7 +42,7 @@ export default async function RolesPage({
 
     try {
         [branches, roles, users] = await Promise.all([
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
             fetchApi<SafeUser[]>("/api/users"),
         ]);

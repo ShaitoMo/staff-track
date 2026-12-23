@@ -115,7 +115,7 @@ export default async function GuideSectionPage({
                         <h1 className="truncate text-xl font-semibold"><bdi>{name}</bdi></h1>
                         {active ? null : <Badge variant="outline" className="border-dashed text-muted-foreground">{t.guide.inactive}</Badge>}
                     </div>
-                    <p className="text-sm text-muted-foreground"><bdi>{section.branchName}</bdi></p>
+                    <p className="text-sm text-muted-foreground"><bdi>{localText(section.branchName, section.branchNameAr, locale)}</bdi></p>
                 </div>
                 {canEdit && active ? <AddPhotosButton branchSectionId={sectionId} folderId={current?.folderId ?? null} /> : null}
             </div>
