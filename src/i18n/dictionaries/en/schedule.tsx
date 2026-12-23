@@ -63,7 +63,6 @@ export const schedule = {
     dayGroup: words.day,
     dayButton: (day: string, isToday: boolean, needs: boolean) => `${day}${isToday ? ", today" : ""}${needs ? ", needs people" : ""}`,
     // copy week
-    copyNothing: (source: string) => `Nothing to copy: the week of ${source} has no shifts.`,
     copyNothingNew: (skipped: number) => `Nothing new copied: all ${skipped} shifts are already booked here or their people left the branch.`,
     copied: (created: number, skipped: number) => {
         const copied = `Copied ${plural("en", created, { one: "# shift", other: "# shifts" })}`;

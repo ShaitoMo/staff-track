@@ -25,6 +25,7 @@ import { ShiftOverlapError } from '@/exceptions/shift-overlap-error'
 import { RegisterOverlapError } from '@/exceptions/register-overlap-error'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
 import { RoleNotHeldError } from '@/exceptions/role-not-held-error'
+import { EmptySourceWeekError } from '@/exceptions/empty-source-week-error'
 import { addDays } from '@/lib/recurrence'
 
 const DAYS_PER_WEEK = 7
@@ -236,6 +237,7 @@ export class ShiftService {
      * even one running at the same moment (see ShiftRepository.copyIntoWeek). A shift from a period
      * takes that period's current hours, as one added by hand would; a custom-hours shift keeps its own,
      * and so does one whose period has since been turned off — copied as custom hours, not onto it.
+     * A previous week with no shifts at all is refused (EmptySourceWeekError).
      */
     static async copyWeek(data: CopyWeekInput & { created_by: number }): Promise<CopyWeekResult> {
         const targetFrom = data.week_start
@@ -251,6 +253,10 @@ export class ShiftService {
             ShiftPeriodRepository.getPeriodsByBranch(data.branch_id),
             RegisterRepository.getRegistersByBranch(data.branch_id),
         ])
+
+        if (source.length === 0) {
+            throw new EmptySourceWeekError()
+        }
 
         const rolesOf = new Map(staff.filter((user) => user.isActive).map((user) => [user.userId, user.roleIds]))
         // Registers can't be deleted or moved today, but if one ever leaves the branch the shift

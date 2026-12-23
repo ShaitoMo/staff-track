@@ -578,9 +578,8 @@ function DayView({
     );
 }
 
-/** What a copy did, in the manager's terms; the three outcomes need different next steps. */
-function copyOutcome(created: number, skipped: number, sourceLabel: string, t: Dictionary): string {
-    if (created === 0 && skipped === 0) return t.schedule.copyNothing(sourceLabel);
+/** What a copy did, in the manager's terms. An empty previous week is refused, so it arrives as an error instead. */
+function copyOutcome(created: number, skipped: number, t: Dictionary): string {
     if (created === 0) return t.schedule.copyNothingNew(skipped);
     return t.schedule.copied(created, skipped);
 }
@@ -600,7 +599,7 @@ export function CopyWeekButton({ branchId, weekStart }: { branchId: number; week
         startTransition(async () => {
             try {
                 const { created, skipped } = await copyWeek(branchId, weekStart);
-                setMessage({ text: copyOutcome(created, skipped, sourceLabel, t), isError: false });
+                setMessage({ text: copyOutcome(created, skipped, t), isError: false });
                 router.refresh();
             } catch (caught) {
                 setMessage({ text: translateError(caught, t.errors).formMessage, isError: true });

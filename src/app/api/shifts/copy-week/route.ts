@@ -4,13 +4,15 @@ import { ShiftService } from '@/services/shift-service'
 import { CopyWeekSchema } from '@/types/shift'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
+import { EmptySourceWeekError } from '@/exceptions/empty-source-week-error'
 import { logger } from '@/lib/logger'
 import { appErrorResponse, internalErrorResponse } from '@/lib/error-response'
 
 /**
  * POST /api/shifts/copy-week — copies the branch's previous week onto the week starting at
  * `week_start`. Shifts that would clash or whose person has left the branch are skipped and
- * counted, not refused, so the response is always `{ created, skipped }`.
+ * counted, not refused, so a copy answers `{ created, skipped }`. A previous week with no shifts
+ * at all is refused with 409 EMPTY_SOURCE_WEEK.
  */
 export async function POST(req: NextRequest) {
     const user = requireAuthenticated(req);
@@ -37,6 +39,9 @@ export async function POST(req: NextRequest) {
         }
         if (error instanceof BranchNotFoundError) {
             return appErrorResponse(error, 400)
+        }
+        if (error instanceof EmptySourceWeekError) {
+            return appErrorResponse(error, 409)
         }
         logger.error({ err: error }, 'Failed to copy week')
         return internalErrorResponse('Failed to copy week')

@@ -410,6 +410,14 @@ describe('copyWeek', () => {
         expect(inserted().map((row) => row.roleId)).toEqual([4]);
     });
 
+    it('refuses to copy from a week that has no shifts', async () => {
+        getShifts.mockResolvedValue([]);
+        getAllUsers.mockResolvedValue([staff(7)]);
+
+        await expect(copy()).rejects.toMatchObject({ code: 'EMPTY_SOURCE_WEEK' });
+        expect(copyIntoWeek).not.toHaveBeenCalled();
+    });
+
     it('skips people who are inactive or no longer at the branch, without opening the copy transaction', async () => {
         getShifts.mockResolvedValue([shift({ user_id: 7 }), shift({ shift_id: 2, user_id: 8 })]);
         getAllUsers.mockResolvedValue([staff(7, false)]);
