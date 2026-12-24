@@ -40,3 +40,8 @@ export function diffBranchLinks(current: BranchLinkInput[], desired: BranchLinkI
 
     return { toAdd, toRemove, toUpdate };
 }
+
+/** The links the server holds after a save in which only the `removed` and `added` calls went through. */
+export function linksAfterSave(current: BranchLinkInput[], removed: number[], added: BranchLinkInput[]): BranchLinkInput[] {
+    return [...current.filter((link) => !removed.includes(link.branchId)), ...added];
+}

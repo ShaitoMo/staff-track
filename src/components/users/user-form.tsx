@@ -4,8 +4,7 @@ import { useState, useTransition, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
-import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
-import { useIsDirty } from "@/components/layout/unsaved-changes";
+import { DiscardLink, FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     AlertDialog,
@@ -26,7 +25,7 @@ import { useT } from "@/i18n/client";
 import { ApiError } from "@/lib/api-client";
 import { translateError } from "@/lib/error-messages";
 import { createUser, linkUserBranch, unlinkUserBranch, updateUser } from "@/lib/api/users";
-import { BranchLinkInput, diffBranchLinks } from "@/lib/branch-link-diff";
+import { BranchLinkInput, diffBranchLinks, linksAfterSave } from "@/lib/branch-link-diff";
 import { isUserFormValid, UserFormErrors, validateUserForm } from "@/lib/user-form-validation";
 import { Branch } from "@/types/branch";
 import { Role } from "@/types/role";
@@ -69,7 +68,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     const [roleIds, setRoleIds] = useState<number[]>(initialValues?.roleIds ?? []);
     const [isActive, setIsActive] = useState(initialValues?.isActive ?? true);
     // what the server holds: a save can go through and still keep this form open when a branch link fails
-    const [savedActive, setSavedActive] = useState(initialValues?.isActive ?? true);
+    const [saved, setSaved] = useState({ name, phone, roleIds, isActive, branchLinks: initialValues?.branchLinks ?? [] });
     const [branchSelections, setBranchSelections] = useState<Record<number, BranchSelection>>(() => {
         const initial: Record<number, BranchSelection> = {};
         for (const link of initialValues?.branchLinks ?? []) {
@@ -86,11 +85,15 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     const t = useT();
     const selectedBranchCount = branches.filter((branch) => branchSelections[branch.branchId]?.selected).length;
     // only ticked branches count, so ticking one and unticking it again leaves the form clean
-    const dirty = useIsDirty({
-        name, phone, password, isActive,
-        roles: [...roleIds].sort((a, b) => a - b),
-        branches: Object.entries(branchSelections).filter(([, selection]) => selection.selected),
-    });
+    const linkChanges = diffBranchLinks(
+        saved.branchLinks,
+        Object.entries(branchSelections)
+            .filter(([, selection]) => selection.selected)
+            .map(([branchId, { machineEmployeeId }]) => ({ branchId: Number(branchId), machineEmployeeId })),
+    );
+    const dirty =
+        name !== saved.name || phone !== saved.phone || password !== "" || isActive !== saved.isActive ||
+        !sameIds(roleIds, saved.roleIds) || Object.values(linkChanges).some((changes) => changes.length > 0);
 
     function toggleRole(id: number, selected: boolean) {
         setRoleIds((prev) => (selected ? [...prev, id] : prev.filter((ticked) => ticked !== id)));
@@ -130,7 +133,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     }
 
     async function applyBranchDiff(userIdForLinks: number): Promise<{ branchId: number; message: string }[]> {
-        const diff = diffBranchLinks(initialValues?.branchLinks ?? [], selectedBranchLinks());
+        const diff = diffBranchLinks(saved.branchLinks, selectedBranchLinks());
         const warnings: { branchId: number; message: string }[] = [];
 
         const removeIds = [...diff.toRemove, ...diff.toUpdate.map((link) => link.branchId)];
@@ -155,6 +158,9 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
             warnings.push({ branchId: addLinks[index].branchId, message: t.users.couldNotLink(branchName, reason) });
         });
 
+        const removed = removeIds.filter((_, index) => removeResults[index].status === "fulfilled");
+        const added = addLinks.filter((_, index) => addResults[index].status === "fulfilled");
+        setSaved((prev) => ({ ...prev, branchLinks: linksAfterSave(prev.branchLinks, removed, added) }));
         return warnings;
     }
 
@@ -172,7 +178,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
         if (!isUserFormValid(validationErrors)) return;
 
         // deactivating locks the person out, so saving it asks first
-        if (mode === "edit" && canEditRoleAndStatus && savedActive && !isActive) {
+        if (mode === "edit" && canEditRoleAndStatus && saved.isActive && !isActive) {
             setConfirmingDeactivate(true);
             return;
         }
@@ -201,14 +207,14 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
 
                 // Edit mode.
                 const patch: UpdateUserInput = {};
-                if (name !== initialValues?.name) patch.name = name;
-                if (phone !== initialValues?.phone) patch.phone = phone;
-                if (canEditRoleAndStatus && !sameIds(roleIds, initialValues?.roleIds ?? [])) patch.roleIds = roleIds;
-                if (canEditRoleAndStatus && isActive !== savedActive) patch.isActive = isActive;
+                if (name !== saved.name) patch.name = name;
+                if (phone !== saved.phone) patch.phone = phone;
+                if (canEditRoleAndStatus && !sameIds(roleIds, saved.roleIds)) patch.roleIds = roleIds;
+                if (canEditRoleAndStatus && isActive !== saved.isActive) patch.isActive = isActive;
 
                 if (Object.keys(patch).length > 0) {
                     await updateUser(userId!, patch);
-                    setSavedActive(isActive);
+                    setSaved((prev) => ({ ...prev, name, phone, roleIds, isActive }));
                 }
 
                 const warnings = await applyBranchDiff(userId!);
@@ -365,6 +371,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
             </FormSection>
 
             <FormFooter>
+                {mode === "edit" ? <DiscardLink href="/users" dirty={dirty && !pending} /> : null}
                 <Button type="submit" disabled={pending}>
                     {pending && <Spinner data-icon="inline-start" />}
                     {mode === "create" ? t.users.createUser : t.setup.saveChanges}

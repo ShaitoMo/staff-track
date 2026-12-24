@@ -4,7 +4,7 @@ import { useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
 import { BilingualFields, type BilingualText, EMPTY_TEXT, trimText } from "@/components/layout/bilingual-fields";
-import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
+import { DiscardLink, FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
 import { useIsDirty } from "@/components/layout/unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -125,6 +125,7 @@ export function BranchForm({ mode, branchId, initialValues }: BranchFormProps) {
             </FormSection>
 
             <FormFooter>
+                {mode === "edit" ? <DiscardLink href="/branches" dirty={dirty && !pending} /> : null}
                 <Button type="submit" disabled={pending}>
                     {pending && <Spinner data-icon="inline-start" />}
                     {mode === "create" ? t.branches.createBranch : t.setup.saveChanges}
