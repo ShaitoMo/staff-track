@@ -177,6 +177,7 @@ export const roles: typeof enRoles = {
     who: "من",
     noOneYet: "لا أحد بعد",
     andMore: (n) => plural("ar", n, { one: "وشخص آخر", two: "وشخصان آخران", few: "و# أشخاص آخرين", other: "و# شخصًا آخر" }),
+    showLess: "عرض أقل",
     arabicName: "الاسم بالعربية",
     arabicNameOf: (role) => `الاسم بالعربية لـ ${isolate(role)}`,
     editArabicNameOf: (role) => `تعديل الاسم بالعربية لـ ${isolate(role)}`,
