@@ -5,7 +5,7 @@ import { InstanceTable } from "@/components/tasks/instance-table";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary, getI18n } from "@/i18n/server";
+import { getI18n } from "@/i18n/server";
 import { fetchApi } from "@/lib/api-server";
 import { formatDay } from "@/lib/coverage-rows";
 import { buildInstanceRows, todayDateString } from "@/lib/instance-rows";
@@ -22,7 +22,7 @@ export async function TaskInstances({ date, branchId }: { date: string; branchId
         query.set("branch_id", String(branchId));
     }
 
-    const t = await getDictionary();
+    const { t, locale } = await getI18n();
     let instances: TaskInstanceListView[];
     let roles: Role[];
     let session: Awaited<ReturnType<typeof getSession>>;
@@ -45,7 +45,7 @@ export async function TaskInstances({ date, branchId }: { date: string; branchId
         throw new Error("Instances view rendered without a session");
     }
 
-    const rows = buildInstanceRows(instances, roles, session.userId, t.tasks);
+    const rows = buildInstanceRows(instances, roles, session.userId, t.tasks, locale);
 
     if (rows.length === 0) {
         return <NoInstances date={date} branchId={branchId} />;

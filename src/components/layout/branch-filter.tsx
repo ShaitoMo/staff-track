@@ -23,7 +23,7 @@ export async function BranchFilter({
     showAll = true,
 }: {
     basePath: string;
-    branches: Branch[];
+    branches: Pick<Branch, "branchId" | "name">[];
     activeBranchId?: number;
     extraQuery?: Record<string, string>;
     /** Hide the "All branches" link for screens that only make sense for one branch at a time. */

@@ -36,9 +36,12 @@ function instance(overrides: {
         task: {
             task_id: overrides.id,
             title: overrides.title ?? 'Task',
+            title_ar: null,
             description: overrides.description ?? null,
+            description_ar: null,
             branch_id: 1,
             branch_name: overrides.branch ?? 'Main',
+            branch_name_ar: null,
             assigned_to: overrides.assignee?.user_id ?? null,
             assigned_role_id: overrides.roleId ?? null,
             recurrence: overrides.recurrence ?? null,
@@ -47,7 +50,7 @@ function instance(overrides: {
     };
 }
 
-const roles = [{ roleId: 3, name: 'cashier' }];
+const roles = [{ roleId: 3, name: 'cashier', nameAr: null }];
 
 describe('todayDateString', () => {
     it('uses the Beirut calendar day, not the UTC one', () => {
@@ -110,9 +113,23 @@ describe('buildInstanceRows', () => {
         expect(row.assigneeInactive).toBe(false);
     });
 
+    it("shows an Arabic viewer the Arabic title, description, role and reference", () => {
+        const source = instance({
+            id: 1, title: 'Wipe shelf 4', description: 'Top to bottom', roleId: 3,
+            reference: { branch_section_id: 4, folder_id: null, name: 'Bakery', name_ar: 'المخبز', active: true },
+        });
+        const task = { ...source.task, branch_name_ar: 'الرئيسي', title_ar: 'مسح الرف 4', description_ar: 'من الأعلى إلى الأسفل' };
+
+        const [row] = buildInstanceRows([{ ...source, task }], roles, 1, undefined, 'ar');
+
+        expect(row).toMatchObject({
+            title: 'مسح الرف 4', description: 'من الأعلى إلى الأسفل', assignee: 'كاشير', referenceName: 'المخبز', branchName: 'الرئيسي',
+        });
+    });
+
     it('flags an inactive shelf-guide reference, and only that', () => {
         const reference = (active: boolean): TaskReferenceView =>
-            ({ branch_section_id: 4, folder_id: 9, name: 'Dairy fridge › Top shelf', active });
+            ({ branch_section_id: 4, folder_id: 9, name: 'Dairy fridge › Top shelf', name_ar: 'براد الألبان والأجبان › الرف العلوي', active });
 
         const [on, off, none] = buildInstanceRows([
             instance({ id: 1, title: 'A', reference: reference(true) }),

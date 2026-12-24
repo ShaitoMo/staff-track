@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { getDictionary } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
-import { fetchApi } from "@/lib/api-server";
+import { fetchLocalized } from "@/lib/api-server";
 import { addDays, mondayOf } from "@/lib/coverage-rows";
 import { parseDateParam, todayDateString } from "@/lib/instance-rows";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
@@ -71,7 +71,7 @@ export default async function AttendancePage({
     let branches: Branch[];
 
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {
             return <AccessMessage title={t.attendance.title} message={t.attendance.noAccess} />;

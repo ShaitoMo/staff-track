@@ -3,8 +3,9 @@ import { BranchService } from '@/services/branch-service'
 import { CreateBranchSchema } from '@/types/branch'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
 import { MANAGER_ROLE, OWNER_ROLE, requireRole } from '@/lib/rbac'
+import { DuplicateBranchNameError } from '@/exceptions/duplicate-branch-name-error'
 import { logger } from '@/lib/logger'
-import { internalErrorResponse } from '@/lib/error-response'
+import { appErrorResponse, internalErrorResponse } from '@/lib/error-response'
 
 /** Owner sees every branch; a manager only their own (FR10). Staff have no branch-management view. */
 export async function GET(req: NextRequest) {
@@ -53,6 +54,9 @@ export async function POST(req: NextRequest) {
         const forbidden = forbiddenResponse(error);
         if (forbidden) {
             return forbidden;
+        }
+        if (error instanceof DuplicateBranchNameError) {
+            return appErrorResponse(error, 409)
         }
         logger.error({ err: error }, 'Failed to create branch')
         return internalErrorResponse('Failed to create branch')

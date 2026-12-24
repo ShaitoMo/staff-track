@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { localizeNames } from "@/lib/bilingual";
 import { getBranchSections, getFolderTree } from "@/lib/api/shelf-guide";
 import { folderPathOptions } from "@/lib/guide-folder-paths";
 import type { BranchSectionView } from "@/types/shelf-guide";
@@ -37,10 +38,11 @@ export function TaskReferencePicker({
     onChange: (next: TaskReferenceChoice) => void;
     disabled: boolean;
 }) {
+    const locale = useLocale();
     // each list remembers what it was loaded for, so a stale one reads as empty without a reset
     const [loadedSections, setLoadedSections] = useState<{ branchId: number; sections: BranchSectionView[] } | null>(null);
     const [loadedFolders, setLoadedFolders] = useState<{ sectionId: number; folders: FolderOption[] } | null>(null);
-    const sections = loadedSections !== null && loadedSections.branchId === branchId ? loadedSections.sections : [];
+    const sections = loadedSections !== null && loadedSections.branchId === branchId ? localizeNames(loadedSections.sections, locale) : [];
     const t = useT();
     const folders = loadedFolders !== null && loadedFolders.sectionId === value.sectionId ? loadedFolders.folders : [];
 
@@ -59,10 +61,10 @@ export function TaskReferencePicker({
         if (sectionId === null) return;
         let cancelled = false;
         getFolderTree(sectionId)
-            .then((loaded) => { if (!cancelled) setLoadedFolders({ sectionId, folders: folderPathOptions(loaded) }); })
+            .then((loaded) => { if (!cancelled) setLoadedFolders({ sectionId, folders: folderPathOptions(localizeNames(loaded, locale)) }); })
             .catch(() => {});
         return () => { cancelled = true; };
-    }, [value.sectionId]);
+    }, [value.sectionId, locale]);
 
     const sectionName = (id: string) => sections.find((section) => String(section.branchSectionId) === id)?.name;
     const folderName = (id: string) => folders.find((folder) => String(folder.folderId) === id)?.label;

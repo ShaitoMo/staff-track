@@ -69,8 +69,8 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
  * A 640x480 JPEG that reads as a store shelf: a gradient wall, four shelf boards and rows of
  * product blocks in the photo's palette. Placeholder proof, but a real image every link can open.
  */
-function shelfPhoto(hue: number, seed: number): Uint8Array {
-  const width = 640, height = 480;
+function shelfPhoto(hue: number, seed: number, scale = 1): Uint8Array {
+  const width = 640 * scale, height = 480 * scale;
   const rand = generator(seed);
   const data = Buffer.alloc(width * height * 4);
   const rgb = (h: number, s: number, l: number) => {
@@ -92,17 +92,19 @@ function shelfPhoto(hue: number, seed: number): Uint8Array {
 
   for (let y = 0; y < height; y++) fill(0, y, width, y + 1, rgb(hue, 0.25, 0.82 - (y / height) * 0.25));
 
+  // drawn on a 640x480 grid; `scale` shrinks it (0.25 makes the guide's 160x120 thumbnail)
+  const s = (n: number) => Math.round(n * scale);
   for (let shelf = 0; shelf < 4; shelf++) {
     const base = 110 + shelf * 105;
     let x = 12;
-    while (x < width - 30) {
+    while (x < 640 - 30) {
       const w = 22 + Math.floor(rand() * 40);
       const h = 45 + Math.floor(rand() * 45);
-      fill(x, base - h, x + w, base, rgb((hue + rand() * 70 - 35 + 360) % 360, 0.55, 0.35 + rand() * 0.3));
-      fill(x + 4, base - h + 10, x + w - 4, base - h + 18, [245, 245, 240]); // label
+      fill(s(x), s(base - h), s(x + w), s(base), rgb((hue + rand() * 70 - 35 + 360) % 360, 0.55, 0.35 + rand() * 0.3));
+      fill(s(x + 4), s(base - h + 10), s(x + w - 4), s(base - h + 18), [245, 245, 240]); // label
       x += w + 4 + Math.floor(rand() * 6);
     }
-    fill(0, base, width, base + 10, [92, 84, 76]); // shelf board
+    fill(0, s(base), width, s(base + 10), [92, 84, 76]); // shelf board
   }
 
   return jpeg.encode({ data, width, height }, 72).data;
@@ -128,6 +130,9 @@ async function uploadDemoPhotos() {
 // ---------- The chain ----------
 
 type RoleName = "owner" | "manager" | "cashier" | "stocker" | "butcher" | "cleaner";
+const ROLE_NAMES_AR: Record<RoleName, string> = {
+  owner: "المالك", manager: "مدير", cashier: "كاشير", stocker: "موظف رفوف", butcher: "لحام", cleaner: "عامل تنظيف",
+};
 type BranchKey = "hamra" | "achrafieh" | "jounieh";
 type PeriodName = "Morning" | "Evening";
 
@@ -140,10 +145,10 @@ interface Person {
   inactive?: boolean;
 }
 
-const BRANCHES: Record<BranchKey, { name: string; location: string; registers: number }> = {
-  hamra: { name: "Hamra", location: "Hamra Street, Beirut", registers: 4 },
-  achrafieh: { name: "Achrafieh", location: "Sassine Square, Achrafieh", registers: 3 },
-  jounieh: { name: "Jounieh", location: "Fouad Chehab Highway, Jounieh", registers: 2 },
+const BRANCHES: Record<BranchKey, { name: string; nameAr: string; location: string; registers: number }> = {
+  hamra: { name: "Hamra", nameAr: "الحمرا", location: "Hamra Street, Beirut", registers: 4 },
+  achrafieh: { name: "Achrafieh", nameAr: "الأشرفية", location: "Sassine Square, Achrafieh", registers: 3 },
+  jounieh: { name: "Jounieh", nameAr: "جونية", location: "Fouad Chehab Highway, Jounieh", registers: 2 },
 };
 
 const PEOPLE: Person[] = [
@@ -190,7 +195,9 @@ const COVERAGE: Record<BranchKey, Partial<Record<RoleName, [number, number]>>> =
 
 interface TaskTemplate {
   title: string;
+  titleAr: string;
   description: string;
+  descriptionAr: string;
   photo: keyof typeof PHOTO_HUES;
   role?: RoleName; // a whole role at the branch...
   person?: string; // ...or one named person (exactly one of the two)
@@ -199,43 +206,97 @@ interface TaskTemplate {
   self?: boolean; // reported by the worker themself
   inactive?: boolean;
   window: [number, number]; // Beirut minutes the work gets done in
+  guide?: [section: string, folder?: string]; // the shelf-guide page showing how it should look
 }
 
 const MORNING_WORK: [number, number] = [7 * 60 + 20, 14 * 60];
 const EVENING_WORK: [number, number] = [16 * 60, 22 * 60 + 30];
 
 const ROUTINES: TaskTemplate[] = [
-  { title: "Morning opening checklist", description: "Lights, alarm, cash floats and fresh produce out before the doors open at 7:30.", photo: "opening", role: "manager", recurrence: "daily", window: [6 * 60 + 50, 7 * 60 + 30] },
-  { title: "Check fridge and freezer temperatures", description: "Log every fridge and freezer reading. Anything above 5°C goes straight to the manager.", photo: "fridge", role: "stocker", recurrence: "daily", window: MORNING_WORK },
-  { title: "Restock dairy and bread aisles", description: "Front-face labneh, milk and bread; pull anything expiring tomorrow.", photo: "dairy", role: "stocker", recurrence: "daily", window: MORNING_WORK },
-  { title: "Count and hand over register floats", description: "Count each drawer at shift change, in LBP and USD, and sign the handover sheet.", photo: "register", role: "cashier", recurrence: "daily", window: [14 * 60 + 40, 15 * 60 + 20] },
-  { title: "Clean and sanitize the butcher counter", description: "Strip, wash and sanitize boards, knives and the display case at closing.", photo: "butcher", role: "butcher", recurrence: "daily", window: [13 * 60, 14 * 60 + 45] },
-  { title: "Mop entrance and checkout area", description: "Twice a day, more when it rains.", photo: "floor", role: "cleaner", recurrence: "daily", window: MORNING_WORK },
-  { title: "Rotate bakery stock (first in, first out)", description: "Move older stock to the front and log anything for markdown.", photo: "bakery", role: "stocker", recurrence: "weekly:mon,thu", window: MORNING_WORK },
-  { title: "Deep clean the walk-in freezer", description: "Empty, defrost the shelves, wipe down and restock by section.", photo: "freezer", role: "cleaner", recurrence: "weekly:sat", window: MORNING_WORK },
+  { title: "Morning opening checklist", titleAr: "قائمة مهام الافتتاح الصباحي", description: "Lights, alarm, cash floats and fresh produce out before the doors open at 7:30.", descriptionAr: "الإنارة وجهاز الإنذار وعهدة الصناديق وإخراج الخضار والفواكه الطازجة قبل فتح الأبواب عند 7:30.", photo: "opening", role: "manager", recurrence: "daily", window: [6 * 60 + 50, 7 * 60 + 30] },
+  { title: "Check fridge and freezer temperatures", titleAr: "فحص حرارة البرادات والثلاجات", description: "Log every fridge and freezer reading. Anything above 5°C goes straight to the manager.", descriptionAr: "سجّل قراءة كل براد وثلاجة. أي حرارة فوق 5 درجات تُبلَّغ للمدير فورًا.", photo: "fridge", role: "stocker", recurrence: "daily", window: MORNING_WORK },
+  { title: "Restock dairy and bread aisles", titleAr: "تعبئة ممرات الألبان والخبز", description: "Front-face labneh, milk and bread; pull anything expiring tomorrow.", descriptionAr: "رتّب اللبنة والحليب والخبز في الواجهة، واسحب كل ما تنتهي صلاحيته غدًا.", photo: "dairy", role: "stocker", recurrence: "daily", window: MORNING_WORK, guide: ["Dairy fridge", "Milk and laban"] },
+  { title: "Count and hand over register floats", titleAr: "عدّ وتسليم عهدة الصناديق", description: "Count each drawer at shift change, in LBP and USD, and sign the handover sheet.", descriptionAr: "عُدّ كل صندوق عند تبديل المناوبة، بالليرة والدولار، ووقّع ورقة التسليم.", photo: "register", role: "cashier", recurrence: "daily", window: [14 * 60 + 40, 15 * 60 + 20], guide: ["Checkout area"] },
+  { title: "Clean and sanitize the butcher counter", titleAr: "تنظيف وتعقيم قسم اللحوم", description: "Strip, wash and sanitize boards, knives and the display case at closing.", descriptionAr: "فكّ الألواح والسكاكين وواجهة العرض واغسلها وعقّمها عند الإقفال.", photo: "butcher", role: "butcher", recurrence: "daily", window: [13 * 60, 14 * 60 + 45], guide: ["Butcher counter"] },
+  { title: "Mop entrance and checkout area", titleAr: "مسح أرض المدخل ومنطقة الصناديق", description: "Twice a day, more when it rains.", descriptionAr: "مرتين في اليوم، وأكثر عندما تمطر.", photo: "floor", role: "cleaner", recurrence: "daily", window: MORNING_WORK },
+  { title: "Rotate bakery stock (first in, first out)", titleAr: "تدوير بضاعة المخبز (الأقدم يُباع أولًا)", description: "Move older stock to the front and log anything for markdown.", descriptionAr: "انقل البضاعة الأقدم إلى الأمام وسجّل ما يحتاج إلى تخفيض سعره.", photo: "bakery", role: "stocker", recurrence: "weekly:mon,thu", window: MORNING_WORK, guide: ["Bakery"] },
+  { title: "Deep clean the walk-in freezer", titleAr: "تنظيف عميق لغرفة التجميد", description: "Empty, defrost the shelves, wipe down and restock by section.", descriptionAr: "أفرغ الغرفة وأزل الجليد عن الرفوف وامسحها، ثم أعد التعبئة قسمًا قسمًا.", photo: "freezer", role: "cleaner", recurrence: "weekly:sat", window: MORNING_WORK, guide: ["Frozen foods", "Walk-in freezer"] },
 ];
 
 const BRANCH_TASKS: Record<BranchKey, TaskTemplate[]> = {
   hamra: [
-    { title: "Weekly waste and expiry report", description: "Total the week's markdowns and write-offs by department.", photo: "report", person: "Rania Khoury", recurrence: "weekly:sun", window: [11 * 60, 13 * 60] },
-    { title: "Build the summer drinks display at the entrance", description: "Use the new cooler stand; juices on top, water at the bottom.", photo: "display", person: "Ali Hammoud", due: 2, window: MORNING_WORK },
-    { title: "Price-check the olive oil shelf", description: "The supplier raised prices on Monday; every tag must match the system.", photo: "shelf", person: "Lara Fakhoury", due: -3, window: MORNING_WORK },
-    { title: "Report the flickering light in aisle 6", description: "Call maintenance and photo the ticket number.", photo: "general", person: "Tarek Mansour", due: -1, window: EVENING_WORK },
-    { title: "Helped a customer carry water gallons to their car", description: "Reported by the cashier.", photo: "general", person: "Omar Itani", due: -2, self: true, window: MORNING_WORK },
+    { title: "Weekly waste and expiry report", titleAr: "تقرير الهدر والصلاحية الأسبوعي", description: "Total the week's markdowns and write-offs by department.", descriptionAr: "اجمع تخفيضات الأسبوع والبضاعة التالفة بحسب القسم.", photo: "report", person: "Rania Khoury", recurrence: "weekly:sun", window: [11 * 60, 13 * 60] },
+    { title: "Build the summer drinks display at the entrance", titleAr: "تجهيز عرض مشروبات الصيف عند المدخل", description: "Use the new cooler stand; juices on top, water at the bottom.", descriptionAr: "استخدم البراد الجديد: العصائر في الأعلى والمياه في الأسفل.", photo: "display", person: "Ali Hammoud", due: 2, window: MORNING_WORK, guide: ["Entrance display"] },
+    { title: "Price-check the olive oil shelf", titleAr: "التحقق من أسعار رف زيت الزيتون", description: "The supplier raised prices on Monday; every tag must match the system.", descriptionAr: "رفع المورّد الأسعار يوم الاثنين؛ يجب أن تطابق كل بطاقة سعر النظام.", photo: "shelf", person: "Lara Fakhoury", due: -3, window: MORNING_WORK },
+    { title: "Report the flickering light in aisle 6", titleAr: "الإبلاغ عن الضوء المتقطّع في الممر 6", description: "Call maintenance and photo the ticket number.", descriptionAr: "اتصل بالصيانة وصوّر رقم الطلب.", photo: "general", person: "Tarek Mansour", due: -1, window: EVENING_WORK },
+    { title: "Helped a customer carry water gallons to their car", titleAr: "ساعدت زبونًا في حمل غالونات المياه إلى سيارته", description: "Reported by the cashier.", descriptionAr: "أبلغ عنها أمين الصندوق.", photo: "general", person: "Omar Itani", due: -2, self: true, window: MORNING_WORK },
   ],
   achrafieh: [
-    { title: "Weekly waste and expiry report", description: "Total the week's markdowns and write-offs by department.", photo: "report", person: "Georges Saliba", recurrence: "weekly:sun", window: [11 * 60, 13 * 60] },
-    { title: "Set up the back-to-school stationery stand", description: "Next to checkout 1; notebooks and pens on the eye-level shelf.", photo: "display", person: "Michel Azar", due: -5, window: MORNING_WORK },
-    { title: "Show the new cashier the card terminal", description: "Refunds, split payments and the end-of-day report.", photo: "register", person: "Christelle Tannous", due: 1, window: MORNING_WORK },
-    { title: "Cleaned up a broken jar in aisle 3", description: "Reported by the cashier.", photo: "floor", person: "Rami Jaber", due: -1, self: true, window: MORNING_WORK },
+    { title: "Weekly waste and expiry report", titleAr: "تقرير الهدر والصلاحية الأسبوعي", description: "Total the week's markdowns and write-offs by department.", descriptionAr: "اجمع تخفيضات الأسبوع والبضاعة التالفة بحسب القسم.", photo: "report", person: "Georges Saliba", recurrence: "weekly:sun", window: [11 * 60, 13 * 60] },
+    { title: "Set up the back-to-school stationery stand", titleAr: "تجهيز ركن القرطاسية للعودة إلى المدرسة", description: "Next to checkout 1; notebooks and pens on the eye-level shelf.", descriptionAr: "بجانب الصندوق 1؛ الدفاتر والأقلام على الرف بمستوى النظر.", photo: "display", person: "Michel Azar", due: -5, window: MORNING_WORK },
+    { title: "Show the new cashier the card terminal", titleAr: "تدريب الكاشير الجديد على جهاز البطاقات", description: "Refunds, split payments and the end-of-day report.", descriptionAr: "استرداد المبالغ وتقسيم الدفع وتقرير آخر النهار.", photo: "register", person: "Christelle Tannous", due: 1, window: MORNING_WORK },
+    { title: "Cleaned up a broken jar in aisle 3", titleAr: "نظّفت مرطبانًا مكسورًا في الممر 3", description: "Reported by the cashier.", descriptionAr: "أبلغ عنها أمين الصندوق.", photo: "floor", person: "Rami Jaber", due: -1, self: true, window: MORNING_WORK },
   ],
   jounieh: [
-    { title: "Weekly waste and expiry report", description: "Total the week's markdowns and write-offs by department.", photo: "report", person: "Maya Nassar", recurrence: "weekly:sun", window: [11 * 60, 13 * 60] },
-    { title: "Inventory count: cleaning products aisle", description: "Count every facing and the back stock; enter totals in the sheet.", photo: "shelf", person: "Joseph Hanna", due: -2, window: MORNING_WORK },
-    { title: "Replace price tags after the promo ends", description: "Swap all yellow promo tags back to regular prices.", photo: "shelf", person: "Carla Nehme", due: 0, window: MORNING_WORK },
-    { title: "Defrost the ice-cream freezer (old routine)", description: "Replaced by the new self-defrosting unit.", photo: "freezer", role: "stocker", recurrence: "weekly:wed", inactive: true, window: MORNING_WORK },
+    { title: "Weekly waste and expiry report", titleAr: "تقرير الهدر والصلاحية الأسبوعي", description: "Total the week's markdowns and write-offs by department.", descriptionAr: "اجمع تخفيضات الأسبوع والبضاعة التالفة بحسب القسم.", photo: "report", person: "Maya Nassar", recurrence: "weekly:sun", window: [11 * 60, 13 * 60] },
+    { title: "Inventory count: cleaning products aisle", titleAr: "جرد ممر مواد التنظيف", description: "Count every facing and the back stock; enter totals in the sheet.", descriptionAr: "عُدّ كل المعروض وبضاعة المستودع، وأدخل المجاميع في الجدول.", photo: "shelf", person: "Joseph Hanna", due: -2, window: MORNING_WORK, guide: ["Cleaning products"] },
+    { title: "Replace price tags after the promo ends", titleAr: "تبديل بطاقات الأسعار بعد انتهاء العرض", description: "Swap all yellow promo tags back to regular prices.", descriptionAr: "أعد كل بطاقات العرض الصفراء إلى الأسعار العادية.", photo: "shelf", person: "Carla Nehme", due: 0, window: MORNING_WORK },
+    { title: "Defrost the ice-cream freezer (old routine)", titleAr: "إزالة الجليد عن ثلاجة البوظة (روتين قديم)", description: "Replaced by the new self-defrosting unit.", descriptionAr: "استُبدلت بالثلاجة الجديدة التي تزيل الجليد تلقائيًا.", photo: "freezer", role: "stocker", recurrence: "weekly:wed", inactive: true, window: MORNING_WORK },
   ],
 };
+
+// ---------- Shelf guide ----------
+
+interface GuideFolderPlan {
+  name: string;
+  nameAr: string;
+  images: [title: string, titleAr: string][];
+  folders?: GuideFolderPlan[];
+  inactive?: boolean;
+}
+
+interface GuideSectionPlan extends GuideFolderPlan {
+  photo: keyof typeof PHOTO_HUES;
+  branches: BranchKey[]; // where the section is added
+  inactiveAt?: BranchKey[]; // added there, then switched off
+}
+
+/** The chain-wide catalogue, in display order. Each becomes a section type, added to `branches`. */
+const GUIDE: GuideSectionPlan[] = [
+  { name: "Entrance display", nameAr: "عرض المدخل", photo: "display", branches: ["hamra", "achrafieh", "jounieh"], images: [["Seasonal stand", "الركن الموسمي"], ["Promo endcap", "عرض ترويجي في طرف الممر"]] },
+  {
+    name: "Dairy fridge", nameAr: "براد الألبان والأجبان", photo: "dairy", branches: ["hamra", "achrafieh", "jounieh"], images: [["Whole fridge, doors open", "البراد كاملًا والأبواب مفتوحة"]],
+    folders: [
+      { name: "Milk and laban", nameAr: "الحليب واللبن", images: [["Top shelves", "الرفوف العلوية"], ["Bottom shelves", "الرفوف السفلية"]] },
+      { name: "Cheese", nameAr: "الأجبان", images: [["Cheese facings", "واجهة الأجبان"]], folders: [{ name: "Halloumi and akkawi", nameAr: "الحلوم والعكاوي", images: [["Halloumi row", "صف الحلوم"]] }] },
+      { name: "Old fridge layout", nameAr: "ترتيب البراد القديم", images: [["Before the new fridge", "قبل البراد الجديد"]], inactive: true },
+    ],
+  },
+  { name: "Bakery", nameAr: "المخبز", photo: "bakery", branches: ["hamra", "achrafieh", "jounieh"], images: [["Bread wall", "جدار الخبز"], ["Ka'ak basket", "سلة الكعك"]] },
+  { name: "Butcher counter", nameAr: "قسم اللحوم", photo: "butcher", branches: ["hamra", "achrafieh", "jounieh"], images: [["Display case at opening", "واجهة العرض عند الافتتاح"], ["Clean counter at closing", "القسم نظيفًا عند الإقفال"]] },
+  { name: "Checkout area", nameAr: "منطقة الصناديق", photo: "register", branches: ["hamra", "achrafieh", "jounieh"], images: [["Register lane", "ممر الصندوق"], ["Impulse shelf", "رف المشتريات السريعة"]] },
+  {
+    name: "Frozen foods", nameAr: "المجمّدات", photo: "freezer", branches: ["hamra", "achrafieh"], images: [["Freezer doors", "أبواب الثلاجات"]],
+    folders: [{ name: "Walk-in freezer", nameAr: "غرفة التجميد", images: [["After the deep clean", "بعد التنظيف العميق"]] }],
+  },
+  { name: "Cleaning products", nameAr: "مواد التنظيف", photo: "shelf", branches: ["hamra", "achrafieh", "jounieh"], inactiveAt: ["achrafieh"], images: [["Detergent aisle", "ممر المنظفات"], ["Paper goods", "المنتجات الورقية"]] },
+];
+// retired from the catalogue: owners still see it, branches can't add it
+const RETIRED_SECTION_TYPE = { name: "Ramadan stand", nameAr: "ركن رمضان" };
+
+// ---------- Scheduling rules (Auto-fill only) ----------
+
+const KEEP_APART: [BranchKey, string, string][] = [
+  ["hamra", "Lara Fakhoury", "Omar Itani"],
+  ["achrafieh", "Rami Jaber", "Yara Daher"],
+  ["jounieh", "Carla Nehme", "Rita Sfeir"],
+];
+const PERIOD_LIMITS: [BranchKey, string, PeriodName][] = [
+  ["hamra", "Nour El Hajj", "Evening"],
+  ["hamra", "Joelle Abi Nader", "Morning"],
+  ["achrafieh", "Christelle Tannous", "Morning"],
+  ["jounieh", "Charbel Feghali", "Evening"],
+];
 
 // ---------- Seed ----------
 
@@ -250,6 +311,8 @@ async function wipe() {
   await prisma.sectionType.deleteMany();
   await prisma.attendance.deleteMany();
   await prisma.importBatch.deleteMany();
+  await prisma.scheduleKeepApart.deleteMany();
+  await prisma.schedulePeriodLimit.deleteMany();
   await prisma.shift.deleteMany();
   await prisma.coverageRequirement.deleteMany();
   await prisma.shiftPeriod.deleteMany();
@@ -275,14 +338,13 @@ async function main() {
 
   // ---------- Roles, branches, registers ----------
   // "owner" and "manager" are checked by name in src/lib/rbac.ts
-  const roleNames: RoleName[] = ["owner", "manager", "cashier", "stocker", "butcher", "cleaner"];
-  const roles = await prisma.role.createManyAndReturn({ data: roleNames.map((name) => ({ name })) });
+  const roles = await prisma.role.createManyAndReturn({ data: Object.entries(ROLE_NAMES_AR).map(([name, nameAr]) => ({ name, nameAr })) });
   const roleId = (name: RoleName) => roles.find((role) => role.name === name)!.roleId;
 
   const branchId = {} as Record<BranchKey, number>;
   const registerIds = {} as Record<BranchKey, number[]>;
   for (const [key, branch] of Object.entries(BRANCHES) as [BranchKey, (typeof BRANCHES)[BranchKey]][]) {
-    const created = await prisma.branch.create({ data: { name: branch.name, location: branch.location } });
+    const created = await prisma.branch.create({ data: { name: branch.name, nameAr: branch.nameAr, location: branch.location } });
     branchId[key] = created.branchId;
     const registers = await prisma.register.createManyAndReturn({
       data: Array.from({ length: branch.registers }, (_, i) => ({ branchId: created.branchId, name: `Register ${i + 1}` })),
@@ -324,12 +386,12 @@ async function main() {
   const owner = staff.find((p) => p.role === "owner")!;
 
   // ---------- Periods and coverage ----------
-  const chainMorning = await prisma.shiftPeriod.create({ data: { name: "Morning", defaultStart: time("07:00"), defaultEnd: time("15:00"), sortOrder: 1 } });
-  const chainEvening = await prisma.shiftPeriod.create({ data: { name: "Evening", defaultStart: time("15:00"), defaultEnd: time("23:00"), sortOrder: 2 } });
+  const chainMorning = await prisma.shiftPeriod.create({ data: { name: "Morning", nameAr: "صباحي", defaultStart: time("07:00"), defaultEnd: time("15:00"), sortOrder: 1 } });
+  const chainEvening = await prisma.shiftPeriod.create({ data: { name: "Evening", nameAr: "مسائي", defaultStart: time("15:00"), defaultEnd: time("23:00"), sortOrder: 2 } });
   // Jounieh opens an hour later, so it has its own version of the morning slot
-  const jouniehMorning = await prisma.shiftPeriod.create({ data: { branchId: branchId.jounieh, name: "Morning", defaultStart: time("08:00"), defaultEnd: time("16:00"), sortOrder: 1 } });
+  const jouniehMorning = await prisma.shiftPeriod.create({ data: { branchId: branchId.jounieh, name: "Morning", nameAr: "صباحي", defaultStart: time("08:00"), defaultEnd: time("16:00"), sortOrder: 1 } });
   // retired last week: old shifts keep it, new ones can't pick it
-  const midDay = await prisma.shiftPeriod.create({ data: { name: "Mid-day", defaultStart: time("11:00"), defaultEnd: time("19:00"), sortOrder: 3, active: false } });
+  const midDay = await prisma.shiftPeriod.create({ data: { name: "Mid-day", nameAr: "منتصف النهار", defaultStart: time("11:00"), defaultEnd: time("19:00"), sortOrder: 3, active: false } });
 
   const hours = {
     Morning: (branch: BranchKey) => (branch === "jounieh" ? { period: jouniehMorning, start: "08:00", end: "16:00" } : { period: chainMorning, start: "07:00", end: "15:00" }),
@@ -344,6 +406,67 @@ async function main() {
       ]),
     ),
   });
+
+  // ---------- Scheduling rules ----------
+  const periodOf = (branch: BranchKey, period: PeriodName) => (period === "Morning" ? hours.Morning(branch) : hours.Evening()).period.periodId;
+  await prisma.scheduleKeepApart.createMany({
+    data: KEEP_APART.map(([branch, a, b]) => {
+      const [userAId, userBId] = [userId(a), userId(b)].sort((x, y) => x - y); // a CHECK wants the lower id first
+      return { branchId: branchId[branch], userAId, userBId };
+    }),
+  });
+  await prisma.schedulePeriodLimit.createMany({
+    data: PERIOD_LIMITS.map(([branch, name, period]) => ({ branchId: branchId[branch], userId: userId(name), periodId: periodOf(branch, period) })),
+  });
+
+  // ---------- Shelf guide ----------
+  const sectionTypes = await prisma.sectionType.createManyAndReturn({
+    data: [
+      ...GUIDE.map((section, i) => ({ name: section.name, nameAr: section.nameAr, displayOrder: i + 1 })),
+      { ...RETIRED_SECTION_TYPE, displayOrder: GUIDE.length + 1, isActive: false },
+    ],
+  });
+
+  // active guide pages tasks can point at, keyed "branch:Section" or "branch:Section/Folder"
+  const guidePages = new Map<string, { branchSectionId: number; folderId: number | null }>();
+  const guideUploads: Promise<void>[] = [];
+  let guideImageCount = 0;
+
+  const addGuidePage = async (
+    branch: BranchKey, hue: number, branchSectionId: number, plan: GuideFolderPlan,
+    folderId: number | null, path: string, active: boolean,
+  ) => {
+    if (active) guidePages.set(`${branch}:${path}`, { branchSectionId, folderId });
+
+    const images = plan.images.map(([title, titleAr], i) => {
+      const base = `guide/sections/${branchSectionId}/demo-${folderId ?? "root"}-${i + 1}`;
+      const seed = 1000 + guideImageCount++;
+      if (process.env.R2_BUCKET) {
+        guideUploads.push(putPhoto(`${base}.jpg`, shelfPhoto(hue, seed)), putPhoto(`${base}-thumb.jpg`, shelfPhoto(hue, seed, 0.25)));
+      }
+      return { branchSectionId, folderId, title, titleAr, storageKey: `${base}.jpg`, thumbKey: `${base}-thumb.jpg`, displayOrder: i + 1, uploadedBy: managerOf(branch).userId };
+    });
+    await prisma.guideImage.createMany({ data: images });
+
+    for (const [i, child] of (plan.folders ?? []).entries()) {
+      const folder = await prisma.guideFolder.create({
+        data: { branchSectionId, parentFolderId: folderId, name: child.name, nameAr: child.nameAr, displayOrder: i + 1, isActive: !child.inactive },
+      });
+      await addGuidePage(branch, hue, branchSectionId, child, folder.folderId, `${path}/${child.name}`, active && !child.inactive);
+    }
+  };
+
+  for (const [order, section] of GUIDE.entries()) {
+    const sectionTypeId = sectionTypes.find((type) => type.name === section.name)!.sectionTypeId;
+    for (const branch of section.branches) {
+      const active = !section.inactiveAt?.includes(branch);
+      const created = await prisma.branchSection.create({
+        data: { branchId: branchId[branch], sectionTypeId, displayOrder: order + 1, isActive: active },
+      });
+      await addGuidePage(branch, PHOTO_HUES[section.photo], created.branchSectionId, section, null, section.name, active);
+    }
+  }
+  await Promise.all(guideUploads);
 
   // ---------- Shifts ----------
   interface PlannedShift {
@@ -481,10 +604,14 @@ async function main() {
 
     for (const template of [...ROUTINES, ...BRANCH_TASKS[branch]]) {
       const assignee = template.person ? staff.find((p) => p.name === template.person)! : null;
+      // a routine whose section this branch doesn't have (or has switched off) just has no guide link
+      const guidePage = template.guide ? guidePages.get(`${branch}:${template.guide.join("/")}`) : undefined;
       const task = await prisma.task.create({
         data: {
           title: template.title,
+          titleAr: template.titleAr,
           description: template.description,
+          descriptionAr: template.descriptionAr,
           branchId: branchId[branch],
           assignedTo: assignee?.userId ?? null,
           assignedRoleId: template.role ? roleId(template.role) : null,
@@ -493,6 +620,8 @@ async function main() {
           isRecurring: template.recurrence !== undefined,
           recurrence: template.recurrence ?? null,
           active: !template.inactive,
+          branchSectionId: guidePage?.branchSectionId ?? null,
+          guideFolderId: guidePage?.folderId ?? null,
           createdAt: addDays(rangeStart, -7),
         },
       });
@@ -562,6 +691,10 @@ async function main() {
       importBatches: batches.size,
       taskInstances: instanceCount,
       photos: mediaCount,
+      guideSections: GUIDE.reduce((sum, section) => sum + section.branches.length, 0),
+      guideImages: guideImageCount,
+      keepApartRules: KEEP_APART.length,
+      periodLimits: PERIOD_LIMITS.length,
       password: DEMO_PASSWORD,
     },
     "Demo seed complete — accounts are in docs/demo-accounts.md",

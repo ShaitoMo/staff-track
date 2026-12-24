@@ -71,7 +71,8 @@ export class ShiftService {
         return {
             branch_id: branch.branchId,
             branch_name: branch.name,
-            periods: periods.map((period) => ({ period_id: period.periodId, name: period.name })),
+            branch_name_ar: branch.nameAr,
+            periods: periods.map((period) => ({ period_id: period.periodId, name: period.name, name_ar: period.nameAr })),
             shifts,
         }
     }

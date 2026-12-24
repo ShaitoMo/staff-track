@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { InlineNameForm } from "@/components/guide/inline-name-form";
+import { BilingualFields, type BilingualText, trimText } from "@/components/layout/bilingual-fields";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/client";
 import { translateError } from "@/lib/error-messages";
@@ -21,7 +21,7 @@ export function NewFolderForm({ branchSectionId, parentFolderId }: { branchSecti
             label={t.guide.newFolder}
             submitLabel={t.guide.addFolder}
             maxLength={200}
-            onSubmit={(name) => createFolder(branchSectionId, name, parentFolderId)}
+            onSubmit={(name) => createFolder(branchSectionId, { name: name.en, nameAr: name.ar, parentFolderId })}
         />
     );
 }
@@ -36,13 +36,19 @@ export function NewSectionTypeForm() {
             submitLabel={t.guide.addSectionType}
             maxLength={128}
             primary
-            onSubmit={(name) => createSectionType({ name })}
+            onSubmit={(name) => createSectionType({ name: name.en, nameAr: name.ar })}
         />
     );
 }
 
-/** A name shown as text with a Rename button that turns it into a field in place. */
-function RenameInPlace({ name, label, maxLength, save }: { name: string; label: string; maxLength: number; save: (name: string) => Promise<void> }) {
+/** A Rename button that turns into the name's two fields, one per language, in place. */
+function RenameInPlace({ id, name, label, maxLength, save }: {
+    id: string;
+    name: BilingualText;
+    label: string;
+    maxLength: number;
+    save: (name: BilingualText) => Promise<void>;
+}) {
     const router = useRouter();
     const [editing, setEditing] = useState(false);
     const [value, setValue] = useState(name);
@@ -52,7 +58,7 @@ function RenameInPlace({ name, label, maxLength, save }: { name: string; label: 
 
     if (!editing) {
         return (
-            <Button variant="ghost" size="sm" onClick={() => { setValue(name); setEditing(true); }}>
+            <Button variant="ghost" size="sm" onClick={() => { setValue(name); setError(null); setEditing(true); }}>
                 {t.guide.rename}
             </Button>
         );
@@ -60,9 +66,13 @@ function RenameInPlace({ name, label, maxLength, save }: { name: string; label: 
 
     function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const trimmed = value.trim();
-        if (trimmed === "" || trimmed === name) {
+        const trimmed = trimText(value);
+        if (trimmed.en === name.en && trimmed.ar === name.ar) {
             setEditing(false);
+            return;
+        }
+        if (trimmed.en === "" || trimmed.ar === "") {
+            setError(t.guide.enterBothNames);
             return;
         }
         startTransition(async () => {
@@ -78,17 +88,11 @@ function RenameInPlace({ name, label, maxLength, save }: { name: string; label: 
     }
 
     return (
-        <form onSubmit={submit} className="flex flex-col items-end gap-1">
+        <form onSubmit={submit} noValidate className="flex flex-col items-end gap-2">
+            <div className="grid w-full items-start gap-2 text-start sm:w-md sm:grid-cols-2">
+                <BilingualFields id={id} label={label} value={value} maxLength={maxLength} disabled={pending} onChange={setValue} />
+            </div>
             <div className="flex gap-2">
-                <Input
-                    aria-label={label}
-                    value={value}
-                    maxLength={maxLength}
-                    disabled={pending}
-                    autoFocus
-                    className="h-8 w-48"
-                    onChange={(event) => setValue(event.target.value)}
-                />
                 <Button type="submit" size="sm" variant="outline" disabled={pending}>
                     {pending ? <Spinner data-icon="inline-start" /> : null}
                     {t.common.save}
@@ -102,13 +106,21 @@ function RenameInPlace({ name, label, maxLength, save }: { name: string; label: 
     );
 }
 
-export function RenameFolder({ folderId, name }: { folderId: number; name: string }) {
+export function RenameFolder({ folderId, name, nameAr }: { folderId: number; name: string; nameAr: string | null }) {
     const t = useT();
-    return <RenameInPlace name={name} label={t.guide.folderName} maxLength={200} save={(next) => renameFolder(folderId, next)} />;
+    return (
+        <RenameInPlace
+            id={`folder-${folderId}`}
+            name={{ en: name, ar: nameAr ?? "" }}
+            label={t.guide.folderName}
+            maxLength={200}
+            save={(next) => renameFolder(folderId, { name: next.en, nameAr: next.ar })}
+        />
+    );
 }
 
 /** Rename, and switch on/off. A section type never cascades, so neither asks first. */
-export function SectionTypeActions({ sectionTypeId, name, active }: { sectionTypeId: number; name: string; active: boolean }) {
+export function SectionTypeActions({ sectionTypeId, name, nameAr, active }: { sectionTypeId: number; name: string; nameAr: string | null; active: boolean }) {
     const router = useRouter();
     const [pending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
@@ -130,10 +142,11 @@ export function SectionTypeActions({ sectionTypeId, name, active }: { sectionTyp
         <div className="flex flex-col items-end gap-1">
             <div className="flex items-start gap-2">
                 <RenameInPlace
-                    name={name}
-                    label={t.guide.newNameFor(name)}
+                    id={`section-type-${sectionTypeId}`}
+                    name={{ en: name, ar: nameAr ?? "" }}
+                    label={t.guide.sectionTypeName}
                     maxLength={128}
-                    save={(next) => updateSectionType(sectionTypeId, { name: next })}
+                    save={(next) => updateSectionType(sectionTypeId, { name: next.en, nameAr: next.ar })}
                 />
                 <Button size="sm" variant="ghost" disabled={pending} onClick={toggle}>
                     {pending ? <Spinner data-icon="inline-start" /> : null}

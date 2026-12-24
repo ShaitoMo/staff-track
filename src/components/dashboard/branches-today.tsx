@@ -5,9 +5,10 @@ import { BranchesFailedAlert, settledOrThrow } from "@/components/layout/branche
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { isolate } from "@/i18n/locales";
-import { getDictionary } from "@/i18n/server";
+import { getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
-import { fetchApi } from "@/lib/api-server";
+import { localizeNames } from "@/lib/bilingual";
+import { fetchApi, fetchLocalized, fetchSchedule } from "@/lib/api-server";
 import { getSelectedBranchId } from "@/lib/session";
 import { mondayOf } from "@/lib/coverage-rows";
 import { BranchDay, branchDay, DayPeriod } from "@/lib/dashboard-day";
@@ -18,7 +19,6 @@ import { Branch } from "@/types/branch";
 import { CoverageGapRow } from "@/types/coverage-gap";
 import { DashboardResponse } from "@/types/dashboard";
 import { Role } from "@/types/role";
-import { BranchScheduleView } from "@/types/shift";
 
 interface BranchSummary {
     branchId: number;
@@ -203,14 +203,14 @@ function BranchCard({ branch, date, week, attendanceIn, t }: { branch: BranchSum
  * one failing branch doesn't hide the rest.
  */
 export async function BranchesToday({ date, today, branchParam }: { date: string; today: string; branchParam?: string }) {
-    const t = await getDictionary();
+    const { t, locale } = await getI18n();
     const week = mondayOf(date);
     const attendanceIn = date < today;
     let branches: Branch[];
     let roles: Role[];
 
     try {
-        [branches, roles] = await Promise.all([fetchApi<Branch[]>("/api/branches"), fetchApi<Role[]>("/api/roles")]);
+        [branches, roles] = await Promise.all([fetchLocalized<Branch>("/api/branches"), fetchApi<Role[]>("/api/roles")]);
     } catch (error) {
         // a role changed within the token's 10 minutes
         if (error instanceof ApiError && error.status === 403) {
@@ -236,17 +236,18 @@ export async function BranchesToday({ date, today, branchParam }: { date: string
 
     let values: BranchSummary[];
     let failed: number;
+    const roleNames = localizeNames(roles, locale);
 
     try {
         ({ values, failed } = settledOrThrow(
             await Promise.allSettled(
                 shown.map(async (branch): Promise<BranchSummary> => {
                     const [schedule, stats, gaps] = await Promise.all([
-                        fetchApi<BranchScheduleView>(`/api/branches/${branch.branchId}/schedule?week_start=${week}`),
+                        fetchSchedule(branch.branchId, week),
                         fetchApi<DashboardResponse>(`/api/dashboard?branch_id=${branch.branchId}&from=${date}&to=${date}`),
                         fetchApi<CoverageGapRow[]>(`/api/branches/${branch.branchId}/coverage?weekStart=${week}`),
                     ]);
-                    return { branchId: branch.branchId, name: branch.name, day: branchDay(schedule, date, gaps, roles), stats };
+                    return { branchId: branch.branchId, name: branch.name, day: branchDay(schedule, date, gaps, roleNames), stats };
                 }),
             ),
         ));

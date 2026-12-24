@@ -1,4 +1,4 @@
-import { branchRoster, myShifts } from '@/lib/staff-schedule';
+import { branchRoster, localizeSchedule, myShifts } from '@/lib/staff-schedule';
 import { BranchScheduleShift, BranchScheduleView } from '@/types/shift';
 
 const MON = '2026-09-28';
@@ -10,6 +10,7 @@ function shift(shiftId: number, userId: number, name: string, date: string, peri
         user_id: userId,
         user_name: name,
         role_name: 'cashier',
+        role_name_ar: null,
         user_role_names: ['cashier'],
         shift_date: date,
         start_time: startTime,
@@ -23,7 +24,8 @@ function schedule(branchId: number, branchName: string, shifts: BranchScheduleSh
     return {
         branch_id: branchId,
         branch_name: branchName,
-        periods: [{ period_id: 1, name: 'Morning' }, { period_id: 2, name: 'Evening' }],
+        branch_name_ar: null,
+        periods: [{ period_id: 1, name: 'Morning', name_ar: null }, { period_id: 2, name: 'Evening', name_ar: 'وردية المساء' }],
         shifts,
     };
 }
@@ -40,7 +42,23 @@ describe('myShifts', () => {
     });
 });
 
+describe('localizeSchedule', () => {
+    it("names the branch and periods in the viewer's language, a typed name winning over the word library", () => {
+        const local = localizeSchedule(schedule(1, 'Hamra', []), 'ar');
+
+        expect(local.branch_name).toBe('الحمرا');
+        expect(local.periods.map((period) => period.name)).toEqual(['صباحي', 'وردية المساء']);
+        expect(localizeSchedule(schedule(1, 'Hamra', []), 'en').branch_name).toBe('Hamra');
+    });
+});
+
 describe('branchRoster', () => {
+    it("names each shift's role in the viewer's language", () => {
+        const roster = branchRoster(schedule(1, 'Main', [{ ...shift(1, 8, 'Zed', MON, 1), role_name_ar: 'أمين الصندوق' }]), [MON], 'ar');
+
+        expect(roster[0].groups[0].people[0].roleName).toBe('أمين الصندوق');
+    });
+
     it('groups each day by period in branch order, drops empty periods, and puts custom hours last', () => {
         const roster = branchRoster(
             schedule(1, 'Main', [

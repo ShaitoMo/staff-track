@@ -224,6 +224,7 @@ export interface BranchScheduleShift {
     user_name: string;
     /** the role this shift is worked as */
     role_name: string;
+    role_name_ar: string | null;
     /** every role the person holds, e.g. a manager working a cashier shift is still a manager */
     user_role_names: string[];
     shift_date: string;
@@ -236,8 +237,9 @@ export interface BranchScheduleShift {
 export interface BranchScheduleView {
     branch_id: number;
     branch_name: string;
+    branch_name_ar: string | null;
     /** In schedule order (sort order, then name). */
-    periods: { period_id: number; name: string }[];
+    periods: { period_id: number; name: string; name_ar: string | null }[];
     shifts: BranchScheduleShift[];
 }
 

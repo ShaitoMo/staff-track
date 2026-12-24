@@ -87,7 +87,8 @@ export const branches: typeof enBranches = {
     noChanges: "لا توجد تغييرات لحفظها.",
     createBranch: "إنشاء الفرع",
     errors: {
-        name: "يجب أن يكون الاسم بين 3 و50 حرفًا.",
+        name: "يجب أن يكون الاسم بالإنجليزية من 3 إلى 50 حرفًا.",
+        nameAr: "يجب أن يكون الاسم بالعربية من حرفين إلى 50 حرفًا.",
         location: "يجب أن يكون الموقع بين 3 و100 حرف.",
         locationCleared: "لا يمكن مسح الموقع بعد تحديده.",
     },
@@ -149,6 +150,7 @@ export const periods: typeof enPeriods = {
         branch: "اختر فرعًا، أو كل الفروع.",
         name: "أدخل اسمًا.",
         nameTooLong: "لا يتجاوز الاسم 50 حرفًا.",
+        nameAr: "أدخل الاسم بالعربية، بما لا يتجاوز 50 حرفًا.",
         defaultStart: "اختر وقت البداية.",
         defaultEnd: "اختر وقت نهاية بعد البداية.",
         sortOrder: "يجب أن يكون الترتيب عددًا صحيحًا من 0 إلى 999.",
@@ -175,7 +177,11 @@ export const roles: typeof enRoles = {
     who: "من",
     noOneYet: "لا أحد بعد",
     andMore: (n) => plural("ar", n, { one: "وشخص آخر", two: "وشخصان آخران", few: "و# أشخاص آخرين", other: "و# شخصًا آخر" }),
-    errors: { name: "يجب أن يكون الاسم من 3 إلى 50 حرفًا." },
+    arabicName: "الاسم بالعربية",
+    arabicNameOf: (role) => `الاسم بالعربية لـ ${isolate(role)}`,
+    editArabicNameOf: (role) => `تعديل الاسم بالعربية لـ ${isolate(role)}`,
+    notSet: "غير محدد",
+    errors: { name: "يجب أن يكون الاسم بالإنجليزية من 3 إلى 50 حرفًا.", nameAr: "يجب أن يكون الاسم بالعربية من حرفين إلى 50 حرفًا." },
 };
 
 export const schedulingRules: typeof enSchedulingRules = {

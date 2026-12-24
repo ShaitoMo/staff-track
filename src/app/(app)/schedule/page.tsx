@@ -12,11 +12,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import type { Dictionary } from "@/i18n/dictionaries";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { mondayOf } from "@/lib/coverage-rows";
 import { parseDateParam, todayDateString } from "@/lib/instance-rows";
+import { localizeNames } from "@/lib/bilingual";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { getSelectedBranchId, getSession } from "@/lib/session";
 import { TOUCH_HEIGHT } from "@/lib/touch";
@@ -69,7 +70,7 @@ export default async function SchedulePage({
 }: {
     searchParams: Promise<{ branch?: string; week?: string; mode?: string }>;
 }) {
-    const [{ branch, week, mode }, session, t] = await Promise.all([searchParams, getSession(), getDictionary()]);
+    const [{ branch, week, mode }, session, { t, locale }] = await Promise.all([searchParams, getSession(), getI18n()]);
     const requestedBranchId = branch && /^\d+$/.test(branch) ? Number(branch) : undefined;
     const weekStart = mondayOf(parseDateParam(week));
     const editing = mode === "edit";
@@ -96,7 +97,7 @@ export default async function SchedulePage({
 
     try {
         [branches, roles] = await Promise.all([
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
         ]);
     } catch (error) {
@@ -106,7 +107,7 @@ export default async function SchedulePage({
         throw error;
     }
 
-    const visibleRoles = session?.role === OWNER_ROLE ? roles : roles.filter((role) => role.name !== OWNER_ROLE);
+    const visibleRoles = localizeNames(session?.role === OWNER_ROLE ? roles : roles.filter((role) => role.name !== OWNER_ROLE), locale);
 
     const branchId = await getSelectedBranchId(branch, branches);
     const branchName = branches.find((b) => b.branchId === branchId)?.name;

@@ -3,6 +3,7 @@
 import { useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
+import { BilingualFields, type BilingualText, EMPTY_TEXT, trimText } from "@/components/layout/bilingual-fields";
 import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
 import { useIsDirty } from "@/components/layout/unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,6 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n/client";
 import { translateError } from "@/lib/error-messages";
 import { createPeriod, updatePeriod } from "@/lib/api/periods";
+import { savedText } from "@/lib/bilingual";
 import {
     isPeriodFormValid,
     parseSortOrder,
@@ -24,14 +26,15 @@ import {
 import { Branch } from "@/types/branch";
 
 /** Wire paths of the fields this form shows, onto its own error keys. */
-const PERIOD_FIELDS = { branchId: "branch", name: "name", defaultStart: "defaultStart", defaultEnd: "defaultEnd", sortOrder: "sortOrder" } as const satisfies Record<string, keyof PeriodFormErrors>;
+const PERIOD_FIELDS = { branchId: "branch", name: "name", nameAr: "nameAr", defaultStart: "defaultStart", defaultEnd: "defaultEnd", sortOrder: "sortOrder" } as const satisfies Record<string, keyof PeriodFormErrors>;
 
 const CHAIN_WIDE = "chain-wide";
 
 /** Each field's control id, in reading order: the first one with an error takes focus on submit. */
 const FIELD_IDS: Record<keyof PeriodFormErrors, string> = {
+    name: "name-en",
+    nameAr: "name-ar",
     branch: "branch",
-    name: "name",
     defaultStart: "default-start",
     defaultEnd: "default-end",
     sortOrder: "sort-order",
@@ -55,6 +58,7 @@ interface PeriodFormProps {
     initialValues?: {
         branch: PeriodBranchChoice;
         name: string;
+        nameAr: string | null;
         defaultStart: string;
         defaultEnd: string;
         sortOrder: number;
@@ -64,7 +68,7 @@ interface PeriodFormProps {
 export function PeriodForm({ mode, branches, canPickChainWide, defaultBranchId, periodId, initialValues }: PeriodFormProps) {
     const router = useRouter();
     const [branch, setBranch] = useState<PeriodBranchChoice>(initialValues?.branch ?? defaultBranchId ?? null);
-    const [name, setName] = useState(initialValues?.name ?? "");
+    const [names, setNames] = useState<BilingualText>(initialValues ? savedText(initialValues.name, initialValues.nameAr) : EMPTY_TEXT);
     const [defaultStart, setDefaultStart] = useState(initialValues?.defaultStart ?? "");
     const [defaultEnd, setDefaultEnd] = useState(initialValues?.defaultEnd ?? "");
     const [sortOrder, setSortOrder] = useState(initialValues ? String(initialValues.sortOrder) : "");
@@ -72,13 +76,14 @@ export function PeriodForm({ mode, branches, canPickChainWide, defaultBranchId, 
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [pending, startTransition] = useTransition();
     const t = useT();
-    const dirty = useIsDirty({ branch, name, defaultStart, defaultEnd, sortOrder });
+    const dirty = useIsDirty({ branch, ...names, defaultStart, defaultEnd, sortOrder });
 
     function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         setSubmitError(null);
 
-        const validationErrors = validatePeriodForm({ branch, name, defaultStart, defaultEnd, sortOrder }, t.periods.errors);
+        const { en: name, ar: nameAr } = trimText(names);
+        const validationErrors = validatePeriodForm({ branch, name, nameAr, defaultStart, defaultEnd, sortOrder }, t.periods.errors);
         setErrors(validationErrors);
         if (!isPeriodFormValid(validationErrors)) {
             const first = (Object.keys(FIELD_IDS) as (keyof PeriodFormErrors)[]).find((field) => validationErrors[field]);
@@ -86,7 +91,7 @@ export function PeriodForm({ mode, branches, canPickChainWide, defaultBranchId, 
             return;
         }
 
-        const fields = { name, defaultStart, defaultEnd, sortOrder: parseSortOrder(sortOrder)! };
+        const fields = { name, nameAr, defaultStart, defaultEnd, sortOrder: parseSortOrder(sortOrder)! };
 
         startTransition(async () => {
             try {
@@ -124,6 +129,16 @@ export function PeriodForm({ mode, branches, canPickChainWide, defaultBranchId, 
             )}
 
             <FormSection legend={t.setup.details} className="sm:grid-cols-2">
+                <BilingualFields
+                    id="name"
+                    label={t.setup.name}
+                    value={names}
+                    errors={{ en: errors.name, ar: errors.nameAr }}
+                    maxLength={50}
+                    disabled={pending}
+                    onChange={setNames}
+                />
+
                 <Field data-invalid={!!errors.branch || undefined}>
                     <FieldLabel htmlFor="branch">{t.setup.branch}</FieldLabel>
                     <Select
@@ -146,19 +161,6 @@ export function PeriodForm({ mode, branches, canPickChainWide, defaultBranchId, 
                         </SelectContent>
                     </Select>
                     <FieldError id="branch-error">{errors.branch}</FieldError>
-                </Field>
-
-                <Field data-invalid={!!errors.name || undefined}>
-                    <FieldLabel htmlFor="name">{t.setup.name}</FieldLabel>
-                    <Input
-                        id="name"
-                        value={name}
-                        maxLength={50}
-                        disabled={pending}
-                        onChange={(e) => setName(e.target.value)}
-                        {...invalidProps(errors, "name")}
-                    />
-                    <FieldError id="name-error">{errors.name}</FieldError>
                 </Field>
             </FormSection>
 

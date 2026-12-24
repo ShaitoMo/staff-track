@@ -1,3 +1,5 @@
+import type { Locale } from '@/i18n/locales';
+import { localText } from '@/lib/bilingual';
 import { OWNER_ROLE } from '@/lib/rbac';
 import { Branch } from '@/types/branch';
 import { Role } from '@/types/role';
@@ -25,8 +27,11 @@ export function buildUserRows(
     branches: Branch[],
     userBranches: UserBranch[],
     chips: { allBranches: string; noBranch: string },
+    locale: Locale = 'en',
 ): UserRow[] {
-    const roleNameById = new Map(roles.map((role) => [role.roleId, role.name]));
+    const roleNameById = new Map(roles.map((role) => [role.roleId, localText(role.name, role.nameAr, locale)]));
+    // by the stored name: the shown one depends on the language
+    const ownerRoleId = roles.find((role) => role.name === OWNER_ROLE)?.roleId;
     const branchNameById = new Map(branches.map((branch) => [branch.branchId, branch.name]));
 
     const rows = users.map((user): UserRow => {
@@ -34,7 +39,7 @@ export function buildUserRows(
         const links = userBranches.filter((link) => link.userId === user.userId);
         const branchChips = links.length > 0
             ? links.map((link) => branchNameById.get(link.branchId) ?? `#${link.branchId}`)
-            : [roleNames.includes(OWNER_ROLE) ? chips.allBranches : chips.noBranch];
+            : [user.roleIds.some((roleId) => roleId === ownerRoleId) ? chips.allBranches : chips.noBranch];
 
         return {
             userId: user.userId,

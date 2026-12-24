@@ -68,6 +68,7 @@ export const errors = {
         DUPLICATE_COVERAGE_REQUIREMENT: "There's already a coverage rule for this role and period at this branch.",
         DUPLICATE_MACHINE_EMPLOYEE_ID: "This machine ID is already used at this branch.",
         DUPLICATE_PERIOD_NAME: "A period with this name already exists.",
+        DUPLICATE_BRANCH_NAME: "A branch with this name already exists.",
         DUPLICATE_PHONE: "This phone number is already in use.",
         DUPLICATE_ROLE_NAME: "A role with this name already exists.",
         DUPLICATE_SECTION: "This branch already has that section.",

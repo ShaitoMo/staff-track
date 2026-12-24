@@ -14,7 +14,9 @@ export type Schedule = "one_off" | "daily" | "weekly";
 
 export interface TaskFormInput {
     title: string;
+    titleAr: string;
     description: string;
+    descriptionAr: string;
     branchId: number | null;
     assigneeKind: AssigneeKind;
     assignedTo: number | null;
@@ -26,6 +28,7 @@ export interface TaskFormInput {
 
 export interface TaskFormErrors {
     title?: string;
+    titleAr?: string;
     branchId?: string;
     assignee?: string;
     dueDate?: string;
@@ -38,6 +41,7 @@ export type TaskFieldMessages = Dictionary["tasks"]["errors"];
 /** Maps the schema's snake_case issue paths onto the form's fields; the server's field errors use the same paths. */
 export const TASK_FIELDS: Record<string, keyof TaskFormErrors> = {
     title: "title",
+    title_ar: "titleAr",
     branch_id: "branchId",
     assigned_to: "assignee",
     assigned_role_id: "assignee",
@@ -48,6 +52,11 @@ export const TASK_FIELDS: Record<string, keyof TaskFormErrors> = {
 /** The kind of assignee is picked but nobody (or no role) is chosen under it. */
 function assigneeUnchosen(input: TaskFormInput): boolean {
     return input.assigneeKind === "person" ? input.assignedTo === null : input.roleId === null;
+}
+
+/** Optional text as the API stores it: trimmed, and null when blank. */
+function textOrNull(text: string): string | null {
+    return text.trim() || null;
 }
 
 /** Turns a schema's issues into per-field messages; shared by the create and edit validators. */
@@ -89,11 +98,12 @@ export function parseRecurrence(recurrence: string | null): { schedule: Schedule
 /** Sends only the chosen side of each either/or, which is what CreateTaskSchema's XOR rules expect. */
 export function buildCreateTaskBody(input: TaskFormInput): CreateTaskBody {
     const recurring = input.schedule !== "one_off";
-    const description = input.description.trim();
 
     return {
         title: input.title.trim(),
-        description: description === "" ? null : description,
+        title_ar: input.titleAr.trim(),
+        description: textOrNull(input.description),
+        description_ar: textOrNull(input.descriptionAr),
         branch_id: input.branchId!, // null is caught by validateTaskForm before anything is sent
         assigned_to: input.assigneeKind === "person" ? input.assignedTo : null,
         assigned_role_id: input.assigneeKind === "role" ? input.roleId : null,
@@ -138,7 +148,9 @@ export interface EditableTaskState extends TaskFormInput {
 export function taskToEditableState(task: TaskWire): EditableTaskState {
     return {
         title: task.title,
+        titleAr: task.title_ar ?? "",
         description: task.description ?? "",
+        descriptionAr: task.description_ar ?? "",
         branchId: task.branch_id,
         assigneeKind: task.assigned_to !== null ? "person" : "role",
         assignedTo: task.assigned_to,
@@ -164,9 +176,19 @@ export function buildUpdateTaskBody(initial: EditableTaskState, current: Editabl
         body.title = title;
     }
 
-    const description = current.description.trim() || null;
-    if (description !== (initial.description.trim() || null)) {
+    const titleAr = current.titleAr.trim();
+    if (titleAr !== initial.titleAr.trim()) {
+        body.title_ar = titleAr;
+    }
+
+    const description = textOrNull(current.description);
+    if (description !== textOrNull(initial.description)) {
         body.description = description;
+    }
+
+    const descriptionAr = textOrNull(current.descriptionAr);
+    if (descriptionAr !== textOrNull(initial.descriptionAr)) {
+        body.description_ar = descriptionAr;
     }
 
     const assigneeChanged = current.assigneeKind !== initial.assigneeKind
@@ -212,6 +234,11 @@ export function validateTaskUpdate(
 
     if (!hasTaskChanges(body)) {
         return errors;
+    }
+
+    // a task from before titles had an Arabic side sends no title_ar until it's typed, so the schema can't ask for it
+    if (current.titleAr.trim() === "") {
+        errors.titleAr = messages.titleAr;
     }
 
     const result = UpdateTaskSchema.safeParse(body);

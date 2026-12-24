@@ -2,12 +2,15 @@ import { PhotoUploadError, request } from "@/lib/api-client";
 import { compressPhoto, THUMB_EDGE_PX } from "@/lib/compress-photo";
 import type {
     BranchSectionView,
+    CreateGuideFolderInput,
     CreateSectionTypeInput,
     DeactivationImpact,
     GuideFolderView,
     GuideImageView,
     GuideUploadView,
     ReactivationImpact,
+    UpdateGuideFolderInput,
+    UpdateGuideImageInput,
     UpdateSectionTypeInput,
 } from "@/types/shelf-guide";
 
@@ -54,8 +57,8 @@ export async function replaceGuidePhoto(image: GuideImageView, file: Blob): Prom
     return res.json();
 }
 
-export async function updateGuidePhotoTitle(imageId: number, title: string): Promise<void> {
-    await request(`/api/guide-images/${imageId}`, { method: "PATCH", json: { title } });
+export async function updateGuidePhotoTitle(imageId: number, titles: Pick<UpdateGuideImageInput, "title" | "titleAr">): Promise<void> {
+    await request(`/api/guide-images/${imageId}`, { method: "PATCH", json: titles });
 }
 
 export async function deleteGuidePhoto(imageId: number): Promise<void> {
@@ -91,12 +94,12 @@ export async function createSection(branchId: number, sectionTypeId: number): Pr
     await request(`/api/branches/${branchId}/sections`, { method: "POST", json: { sectionTypeId } });
 }
 
-export async function createFolder(branchSectionId: number, name: string, parentFolderId: number | null): Promise<void> {
-    await request(`/api/branch-sections/${branchSectionId}/folders`, { method: "POST", json: { name, parentFolderId } });
+export async function createFolder(branchSectionId: number, input: CreateGuideFolderInput): Promise<void> {
+    await request(`/api/branch-sections/${branchSectionId}/folders`, { method: "POST", json: input });
 }
 
-export async function renameFolder(folderId: number, name: string): Promise<void> {
-    await request(`/api/folders/${folderId}`, { method: "PATCH", json: { name } });
+export async function renameFolder(folderId: number, input: Pick<UpdateGuideFolderInput, "name" | "nameAr">): Promise<void> {
+    await request(`/api/folders/${folderId}`, { method: "PATCH", json: input });
 }
 
 /** Sections and folders share deactivate / reactivate / impact routes under their own base path. */

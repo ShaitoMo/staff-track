@@ -3,15 +3,15 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon, ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
+import { BilingualFields, type BilingualText, EMPTY_TEXT, trimText } from "@/components/layout/bilingual-fields";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { PhotoImage } from "@/components/layout/photo-image";
 import { DiscardChangesDialog } from "@/components/layout/unsaved-changes";
 import { Spinner } from "@/components/ui/spinner";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { localText } from "@/lib/bilingual";
 import { translateError } from "@/lib/error-messages";
 import { deleteGuidePhoto, reorderGuidePhotos, replaceGuidePhoto, updateGuidePhotoTitle } from "@/lib/api/shelf-guide";
 import { UnreadablePhotoError } from "@/lib/compress-photo";
@@ -23,13 +23,16 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
     const index = images.findIndex((image) => image.imageId === openId);
     const open = index === -1 ? null : images[index];
     // the title draft lives here, beside the dialog, so closing it can ask first; the server trims, so the check does too
-    const [title, setTitle] = useState("");
+    const [title, setTitle] = useState<BilingualText>(EMPTY_TEXT);
     const [confirmingClose, setConfirmingClose] = useState(false);
-    const titleDirty = open !== null && title.trim() !== (open.title ?? "");
+    const trimmed = trimText(title);
+    const titleDirty = open !== null && (trimmed.en !== (open.title ?? "") || trimmed.ar !== (open.titleAr ?? ""));
     const t = useT();
+    const locale = useLocale();
+    const titleOf = (image: GuideImageView) => localText(image.title, image.titleAr, locale);
 
     function openPhoto(image: GuideImageView) {
-        setTitle(image.title ?? "");
+        setTitle({ en: image.title ?? "", ar: image.titleAr ?? "" });
         setOpenId(image.imageId);
     }
 
@@ -48,7 +51,7 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
                             type="button"
                             onClick={() => openPhoto(image)}
                             className="group flex w-full flex-col overflow-hidden rounded-lg border border-border bg-card text-start"
-                            aria-label={t.guide.openPhoto(image.title)}
+                            aria-label={t.guide.openPhoto(titleOf(image))}
                         >
                             <PhotoImage
                                 src={image.thumbUrl}
@@ -56,7 +59,7 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
                                 loading="lazy"
                                 className="aspect-[4/3] w-full bg-muted object-cover group-hover:opacity-90"
                             />
-                            {image.title ? <span className="truncate px-2 py-1.5 text-xs"><bdi>{image.title}</bdi></span> : null}
+                            {titleOf(image) ? <span className="truncate px-2 py-1.5 text-xs"><bdi>{titleOf(image)}</bdi></span> : null}
                         </button>
                     </li>
                 ))}
@@ -71,6 +74,7 @@ export function PhotoGrid({ images, canEdit }: { images: GuideImageView[]; canEd
                             images={images}
                             position={index}
                             canEdit={canEdit}
+                            shownTitle={titleOf(open)}
                             title={title}
                             titleDirty={titleDirty}
                             onTitleChange={setTitle}
@@ -96,6 +100,7 @@ function PhotoDetail({
     images,
     position,
     canEdit,
+    shownTitle,
     title,
     titleDirty,
     onTitleChange,
@@ -105,9 +110,10 @@ function PhotoDetail({
     images: GuideImageView[];
     position: number;
     canEdit: boolean;
-    title: string;
+    shownTitle: string | null;
+    title: BilingualText;
     titleDirty: boolean;
-    onTitleChange: (title: string) => void;
+    onTitleChange: (title: BilingualText) => void;
     onClose: () => void;
 }) {
     const router = useRouter();
@@ -145,11 +151,11 @@ function PhotoDetail({
     return (
         <div className="flex flex-col gap-4">
             <DialogHeader>
-                <DialogTitle><bdi>{image.title ?? t.guide.referencePhoto}</bdi></DialogTitle>
+                <DialogTitle><bdi>{shownTitle ?? t.guide.referencePhoto}</bdi></DialogTitle>
                 <DialogDescription>{t.guide.photoOf(position + 1, images.length)}</DialogDescription>
             </DialogHeader>
 
-            <PhotoImage src={image.fileUrl} alt={image.title ?? t.guide.referencePhoto} className="max-h-[60vh] min-h-48 w-full rounded-lg bg-muted object-contain" />
+            <PhotoImage src={image.fileUrl} alt={shownTitle ?? t.guide.referencePhoto} className="max-h-[60vh] min-h-48 w-full rounded-lg bg-muted object-contain" />
 
             {error !== null ? (
                 <Alert variant="destructive">
@@ -161,24 +167,23 @@ function PhotoDetail({
             {canEdit ? (
                 <div className="flex flex-col gap-3 border-t border-border pt-3">
                     <form
-                        className="flex items-end gap-2"
+                        className="flex flex-col gap-2"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            run(() => updateGuidePhotoTitle(image.imageId, title));
+                            run(() => updateGuidePhotoTitle(image.imageId, { title: title.en, titleAr: title.ar }));
                         }}
                     >
-                        <Field className="flex-1">
-                            <FieldLabel htmlFor={`title-${image.imageId}`}>{t.guide.photoTitle}</FieldLabel>
-                            <Input
+                        <div className="grid items-start gap-2 sm:grid-cols-2">
+                            <BilingualFields
                                 id={`title-${image.imageId}`}
+                                label={t.guide.photoTitle}
                                 value={title}
                                 maxLength={200}
                                 disabled={pending}
-                                placeholder={t.guide.titlePlaceholder}
-                                onChange={(event) => onTitleChange(event.target.value)}
+                                onChange={onTitleChange}
                             />
-                        </Field>
-                        <Button type="submit" variant="outline" disabled={pending || !titleDirty}>
+                        </div>
+                        <Button type="submit" variant="outline" disabled={pending || !titleDirty} className="self-end">
                             {t.guide.saveTitle}
                         </Button>
                     </form>

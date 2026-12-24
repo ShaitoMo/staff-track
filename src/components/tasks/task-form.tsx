@@ -3,6 +3,7 @@
 import { useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
+import { BilingualFields, type BilingualText } from "@/components/layout/bilingual-fields";
 import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
 import { useIsDirty } from "@/components/layout/unsaved-changes";
 import { NO_REFERENCE, TaskReferenceChoice, TaskReferencePicker } from "@/components/tasks/task-reference-picker";
@@ -23,7 +24,8 @@ import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/componen
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { localText } from "@/lib/bilingual";
 import { translateError } from "@/lib/error-messages";
 import { createTask, updateTask } from "@/lib/api/tasks";
 import {
@@ -60,8 +62,8 @@ interface TaskFormProps {
 export function TaskForm({ branches, roles, users, userBranches, mode = "create", taskId, initialValues }: TaskFormProps) {
     const router = useRouter();
     const isEdit = mode === "edit";
-    const [title, setTitle] = useState(initialValues?.title ?? "");
-    const [description, setDescription] = useState(initialValues?.description ?? "");
+    const [titles, setTitles] = useState<BilingualText>({ en: initialValues?.title ?? "", ar: initialValues?.titleAr ?? "" });
+    const [descriptions, setDescriptions] = useState<BilingualText>({ en: initialValues?.description ?? "", ar: initialValues?.descriptionAr ?? "" });
     const [branchId, setBranchId] = useState<number | null>(initialValues?.branchId ?? null);
     const [assigneeKind, setAssigneeKind] = useState<AssigneeKind>(initialValues?.assigneeKind ?? "person");
     const [assignedTo, setAssignedTo] = useState<number | null>(initialValues?.assignedTo ?? null);
@@ -77,8 +79,10 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
     const [confirmingDeactivate, setConfirmingDeactivate] = useState(false);
     const [pending, startTransition] = useTransition();
     const t = useT();
+    const locale = useLocale();
+    const texts = { title: titles.en, titleAr: titles.ar, description: descriptions.en, descriptionAr: descriptions.ar };
     const dirty = useIsDirty({
-        title, description, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate,
+        ...texts, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate,
         weekdays: [...weekdays].sort(), active, reference,
     });
 
@@ -106,12 +110,12 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
      * the time this runs, so the state variable still holds the old value.
      */
     function revalidate(next: Partial<{
-        title: string; description: string; branchId: number | null; assigneeKind: AssigneeKind;
+        title: string; titleAr: string; branchId: number | null; assigneeKind: AssigneeKind;
         assignedTo: number | null; roleId: number | null; schedule: Schedule; dueDate: string; weekdays: Weekday[];
     }>) {
         if (Object.keys(errors).length === 0) return;
 
-        const input = { title, description, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate, weekdays, ...next };
+        const input = { ...texts, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate, weekdays, ...next };
         setErrors(isEdit ? validateTaskUpdate(initialValues!, { ...input, active }, t.tasks.errors) : validateTaskForm(input, t.tasks.errors));
     }
 
@@ -134,7 +138,7 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
         event.preventDefault();
         setSubmitError(null);
 
-        const input = { title, description, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate, weekdays };
+        const input = { ...texts, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate, weekdays };
         const validationErrors = isEdit
             ? validateTaskUpdate(initialValues!, { ...input, active }, t.tasks.errors)
             : validateTaskForm(input, t.tasks.errors);
@@ -151,7 +155,7 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
 
     function save() {
         setConfirmingDeactivate(false);
-        const input = { title, description, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate, weekdays };
+        const input = { ...texts, branchId, assigneeKind, assignedTo, roleId, schedule, dueDate, weekdays };
         startTransition(async () => {
             try {
                 if (isEdit) {
@@ -190,21 +194,21 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
             ) : null}
 
             <FormSection legend={t.tasks.details} className="lg:grid-cols-2">
-                <Field data-invalid={!!errors.title || undefined}>
-                    <FieldLabel htmlFor="title">{t.tasks.titleLabel}</FieldLabel>
-                    <Input
-                        id="title"
-                        value={title}
-                        disabled={pending}
-                        onChange={(e) => { setTitle(e.target.value); revalidate({ title: e.target.value }); }}
-                    />
-                    <FieldError>{errors.title}</FieldError>
-                </Field>
-
-                <Field>
-                    <FieldLabel htmlFor="description">{t.tasks.descriptionOptional}</FieldLabel>
-                    <Input id="description" value={description} disabled={pending} onChange={(e) => setDescription(e.target.value)} />
-                </Field>
+                <BilingualFields
+                    id="title"
+                    label={t.tasks.titleLabel}
+                    value={titles}
+                    errors={{ en: errors.title, ar: errors.titleAr }}
+                    disabled={pending}
+                    onChange={(next) => { setTitles(next); revalidate({ title: next.en, titleAr: next.ar }); }}
+                />
+                <BilingualFields
+                    id="description"
+                    label={t.tasks.descriptionOptional}
+                    value={descriptions}
+                    disabled={pending}
+                    onChange={setDescriptions}
+                />
             </FormSection>
 
             {/* one row, read left to right in the order it's filled in: the branch decides who can be picked */}
@@ -410,7 +414,7 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>{t.tasks.deactivateTitle}</AlertDialogTitle>
-                        <AlertDialogDescription>{t.tasks.deactivateDescription(title)}</AlertDialogDescription>
+                        <AlertDialogDescription>{t.tasks.deactivateDescription(localText(titles.en, titles.ar, locale))}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>

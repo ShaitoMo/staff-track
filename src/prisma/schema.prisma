@@ -47,8 +47,11 @@ enum AttendanceSource {
 // ---------- Core ----------
 
 model Role {
-  roleId Int    @id @default(autoincrement()) @map("role_id")
-  name   String @unique @db.VarChar
+  roleId Int     @id @default(autoincrement()) @map("role_id")
+  name   String  @unique @db.VarChar // what permissions are checked by ('owner', 'manager')
+  // Arabic side of a bilingual text, here and below: display only. NULL on rows from before it was
+  // asked for; the word library (src/lib/word-library.ts) then covers the names it knows.
+  nameAr String? @map("name_ar") @db.VarChar
 
   users        User[]
   holders      UserRole[] // everyone who works this role
@@ -98,6 +101,7 @@ model User {
 model Branch {
   branchId Int     @id @default(autoincrement()) @map("branch_id")
   name     String  @db.VarChar
+  nameAr   String? @map("name_ar") @db.VarChar
   location String? @db.VarChar
 
   userBranches UserBranch[]
@@ -207,6 +211,7 @@ model ShiftPeriod {
   periodId     Int      @id @default(autoincrement()) @map("period_id")
   branchId     Int?     @map("branch_id") // NULL = applies to all branches
   name         String   @db.VarChar // 'Morning', 'Evening'
+  nameAr       String?  @map("name_ar") @db.VarChar
   defaultStart DateTime @map("default_start") @db.Time
   defaultEnd   DateTime @map("default_end") @db.Time
   sortOrder    Int      @default(0) @map("sort_order")
@@ -314,7 +319,9 @@ model Attendance {
 model Task {
   taskId         Int        @id @default(autoincrement()) @map("task_id")
   title          String     @db.VarChar
+  titleAr        String?    @map("title_ar") @db.VarChar
   description    String?    @db.Text
+  descriptionAr  String?    @map("description_ar") @db.Text
   branchId       Int        @map("branch_id")
   assignedTo     Int?       @map("assigned_to") // named person; NULL when task targets a role
   assignedRoleId Int?       @map("assigned_role_id") // whole role; NULL when task targets a person
@@ -396,6 +403,7 @@ model Media {
 model SectionType {
   sectionTypeId Int      @id @default(autoincrement()) @map("section_type_id")
   name          String   @db.VarChar(128)
+  nameAr        String?  @map("name_ar") @db.VarChar(128)
   displayOrder  Int      @default(0) @map("display_order")
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -435,6 +443,7 @@ model GuideFolder {
   branchSectionId Int      @map("branch_section_id")
   parentFolderId  Int?     @map("parent_folder_id") // NULL = at the section's root
   name            String   @db.VarChar(200)
+  nameAr          String?  @map("name_ar") @db.VarChar(200)
   displayOrder    Int      @default(0) @map("display_order")
   isActive        Boolean  @default(true) @map("is_active")
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -460,6 +469,7 @@ model GuideImage {
   branchSectionId Int      @map("branch_section_id")
   folderId        Int?     @map("folder_id") // NULL = at the section's root
   title           String?  @db.VarChar(200)
+  titleAr         String?  @map("title_ar") @db.VarChar(200)
   storageKey      String   @unique @map("storage_key") @db.VarChar
   thumbKey        String   @unique @map("thumb_key") @db.VarChar
   displayOrder    Int      @default(0) @map("display_order")

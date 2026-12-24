@@ -4,16 +4,16 @@ import { Role } from '@/types/role';
 import { SafeUser } from '@/types/user';
 
 const roles: Role[] = [
-    { roleId: 1, name: 'owner' },
-    { roleId: 2, name: 'manager' },
-    { roleId: 3, name: 'cashier' },
-    { roleId: 4, name: 'cleaner' },
-    { roleId: 5, name: 'butcher' },
+    { roleId: 1, name: 'owner', nameAr: null },
+    { roleId: 2, name: 'manager', nameAr: null },
+    { roleId: 3, name: 'cashier', nameAr: null },
+    { roleId: 4, name: 'cleaner', nameAr: null },
+    { roleId: 5, name: 'butcher', nameAr: null },
 ];
 
 const branches: Branch[] = [
-    { branchId: 10, name: 'Main Branch' },
-    { branchId: 20, name: 'Downtown Branch' },
+    { branchId: 10, name: 'Main Branch', nameAr: null },
+    { branchId: 20, name: 'Downtown Branch', nameAr: null },
 ];
 
 function user(overrides: Partial<SafeUser> & Pick<SafeUser, 'userId' | 'name' | 'roleId'>): SafeUser {
@@ -39,6 +39,20 @@ describe('buildUserRows', () => {
         );
 
         expect(row.roleNames).toEqual(['manager']);
+    });
+
+    it("names roles in the viewer's language, still telling an owner by the stored name", () => {
+        const [row] = buildUserRows(
+            [user({ userId: 1, name: 'Olivia', roleId: 1, roleIds: [1, 3] })],
+            roles,
+            branches,
+            [],
+            chips,
+            'ar',
+        );
+
+        expect(row.roleNames).toEqual(['المالك', 'كاشير']);
+        expect(row.branchChips).toEqual(['All branches']);
     });
 
     it('lists every role held by name, all alike', () => {

@@ -3,8 +3,9 @@ import { AccessMessage } from "@/components/layout/access-message";
 import { SchedulingRulesEditor } from "@/components/schedule/scheduling-rules-editor";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { getDictionary, getI18n } from "@/i18n/server";
+import { localizeNames } from "@/lib/bilingual";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { sortPeriods } from "@/lib/coverage-rows";
 import { getSelectedBranchId } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -19,11 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** One branch's Auto-fill rules. Rules are per branch, so "All branches" asks for one instead of stacking. */
 export default async function SchedulingRulesPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
-    const [{ branch }, t] = await Promise.all([searchParams, getDictionary()]);
+    const [{ branch }, { t, locale }] = await Promise.all([searchParams, getI18n()]);
 
     let branches: Branch[];
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {
             return <AccessMessage title={t.schedulingRules.title} message={t.schedulingRules.noAccess} />;
@@ -59,7 +60,7 @@ export default async function SchedulingRulesPage({ searchParams }: { searchPara
         [rules, users, periods, roles] = await Promise.all([
             fetchApi<ScheduleRules>(`/api/schedule-rules?branchId=${branchId}`),
             fetchApi<SafeUser[]>(`/api/users?branch_id=${branchId}`),
-            fetchApi<ShiftPeriodView[]>(`/api/periods?branchId=${branchId}`),
+            fetchLocalized<ShiftPeriodView>(`/api/periods?branchId=${branchId}`),
             fetchApi<Role[]>("/api/roles"),
         ]);
     } catch (error) {
@@ -68,6 +69,8 @@ export default async function SchedulingRulesPage({ searchParams }: { searchPara
         }
         throw error;
     }
+
+    const roleNames = new Map(localizeNames(roles, locale).map((role) => [role.roleId, role.name]));
 
     return (
         <div className="flex flex-col gap-6">
@@ -86,7 +89,7 @@ export default async function SchedulingRulesPage({ searchParams }: { searchPara
                         name,
                         isActive,
                         role: roleIds
-                            .map((roleId) => roles.find((role) => role.roleId === roleId)?.name ?? "")
+                            .map((roleId) => roleNames.get(roleId) ?? "")
                             .join(t.common.listSeparator),
                     }))
                     .toSorted((a, b) => a.name.localeCompare(b.name))}

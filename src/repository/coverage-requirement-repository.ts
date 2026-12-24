@@ -99,6 +99,7 @@ export class CoverageRequirementRepository {
                 periodId: requirement.period.periodId,
                 branchId: requirement.period.branchId,
                 name: requirement.period.name,
+                nameAr: requirement.period.nameAr,
                 defaultStart: toTimeOnlyString(requirement.period.defaultStart),
                 defaultEnd: toTimeOnlyString(requirement.period.defaultEnd),
                 sortOrder: requirement.period.sortOrder,

@@ -10,8 +10,9 @@ import { PhotoGrid } from "@/components/guide/photo-grid";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
+import { getDictionary, getI18n } from "@/i18n/server";
 import { fetchApi } from "@/lib/api-server";
+import { localizeNames, localText } from "@/lib/bilingual";
 import { canEditGuide } from "@/lib/rbac";
 import { parseNumericId } from "@/lib/route-utils";
 import { getSession } from "@/lib/session";
@@ -56,11 +57,11 @@ export default async function GuideSectionPage({
     params: Promise<{ sectionId: string }>;
     searchParams: Promise<{ folder?: string }>;
 }) {
-    const [{ sectionId: sectionParam }, { folder: folderParam }, session, t] = await Promise.all([
+    const [{ sectionId: sectionParam }, { folder: folderParam }, session, { t, locale }] = await Promise.all([
         params,
         searchParams,
         getSession(),
-        getDictionary(),
+        getI18n(),
     ]);
     const sectionId = parseNumericId(sectionParam);
     const folderId = folderParam === undefined ? undefined : parseNumericId(folderParam);
@@ -68,18 +69,21 @@ export default async function GuideSectionPage({
 
     // the level's folders and photos only need the id from the URL, so they load alongside the path walk
     const folderQuery = folderId === undefined ? "" : String(folderId);
-    const [section, path, folders, images] = await Promise.all([
+    const [section, storedPath, folders, images] = await Promise.all([
         readOrNotFound<BranchSectionView>(`/api/branch-sections/${sectionId}`),
         folderPath(sectionId, folderId),
         readOrNotFound<GuideFolderView[]>(`/api/branch-sections/${sectionId}/folders?parentFolderId=${folderQuery}&includeInactive=true`),
         readOrNotFound<GuideImageView[]>(`/api/branch-sections/${sectionId}/guide-images?folderId=${folderQuery}`),
     ]);
+    const sectionName = localText(section.name, section.nameAr, locale);
+    const path = localizeNames(storedPath, locale);
     const current = path.at(-1);
+    const stored = storedPath.at(-1); // the names as typed, for Rename
     // reactivating a folder needs an active parent (the API refuses otherwise), so only offer it then
     const parentActive = path.at(-2)?.isActive ?? true;
 
     const canEdit = session !== null && canEditGuide(session);
-    const name = current?.name ?? section.name;
+    const name = current?.name ?? sectionName;
     const active = section.isActive && (current?.isActive ?? true);
     const hrefFor = (folderId?: number) => `/guide/${sectionId}${folderId === undefined ? "" : `?folder=${folderId}`}`;
 
@@ -89,9 +93,9 @@ export default async function GuideSectionPage({
                 <Link href={`/guide?branch=${section.branchId}`} className="hover:text-foreground hover:underline">{t.guide.title}</Link>
                 <ChevronRightIcon aria-hidden className="size-3.5 rtl:rotate-180" />
                 {path.length === 0 ? (
-                    <span aria-current="page" className="text-foreground"><bdi>{section.name}</bdi></span>
+                    <span aria-current="page" className="text-foreground"><bdi>{sectionName}</bdi></span>
                 ) : (
-                    <Link href={hrefFor()} className="hover:text-foreground hover:underline"><bdi>{section.name}</bdi></Link>
+                    <Link href={hrefFor()} className="hover:text-foreground hover:underline"><bdi>{sectionName}</bdi></Link>
                 )}
                 {path.map((folder, index) => (
                     <span key={folder.folderId} className="flex items-center gap-1">
@@ -111,19 +115,19 @@ export default async function GuideSectionPage({
                         <h1 className="truncate text-xl font-semibold"><bdi>{name}</bdi></h1>
                         {active ? null : <Badge variant="outline" className="border-dashed text-muted-foreground">{t.guide.inactive}</Badge>}
                     </div>
-                    <p className="text-sm text-muted-foreground"><bdi>{section.branchName}</bdi></p>
+                    <p className="text-sm text-muted-foreground"><bdi>{localText(section.branchName, section.branchNameAr, locale)}</bdi></p>
                 </div>
                 {canEdit && active ? <AddPhotosButton branchSectionId={sectionId} folderId={current?.folderId ?? null} /> : null}
             </div>
 
             {canEdit ? (
                 <div className="flex flex-wrap items-start justify-end gap-2 border-y border-border py-2">
-                    {current !== undefined ? <RenameFolder folderId={current.folderId} name={current.name} /> : null}
+                    {stored !== undefined ? <RenameFolder folderId={stored.folderId} name={stored.name} nameAr={stored.nameAr} /> : null}
                     {current !== undefined && section.isActive && (current.isActive || parentActive) ? (
                         <ActiveToggle node={{ kind: "folder", id: current.folderId }} name={current.name} active={current.isActive} />
                     ) : null}
                     {current === undefined ? (
-                        <ActiveToggle node={{ kind: "section", id: sectionId }} name={section.name} active={section.isActive} />
+                        <ActiveToggle node={{ kind: "section", id: sectionId }} name={sectionName} active={section.isActive} />
                     ) : null}
                 </div>
             ) : null}
@@ -147,7 +151,7 @@ export default async function GuideSectionPage({
                     {folders.length > 0 ? (
                         <GuideLinkList
                             kind="folder"
-                            items={folders.map((folder) => ({ href: hrefFor(folder.folderId), name: folder.name, active: folder.isActive }))}
+                            items={localizeNames(folders, locale).map((folder) => ({ href: hrefFor(folder.folderId), name: folder.name, active: folder.isActive }))}
                         />
                     ) : null}
                     {canEdit && active ? <NewFolderForm branchSectionId={sectionId} parentFolderId={current?.folderId ?? null} /> : null}

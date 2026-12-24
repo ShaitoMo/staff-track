@@ -57,6 +57,7 @@ export const errors: typeof en = {
         DUPLICATE_COVERAGE_REQUIREMENT: "توجد قاعدة تغطية لهذا الدور وهذه الفترة في هذا الفرع بالفعل.",
         DUPLICATE_MACHINE_EMPLOYEE_ID: "رقم الموظف هذا في جهاز البصمة مستخدم بالفعل في هذا الفرع.",
         DUPLICATE_PERIOD_NAME: "توجد فترة بهذا الاسم بالفعل.",
+        DUPLICATE_BRANCH_NAME: "يوجد فرع بهذا الاسم بالفعل.",
         DUPLICATE_PHONE: "رقم الهاتف هذا مستخدم بالفعل.",
         DUPLICATE_ROLE_NAME: "يوجد دور بهذا الاسم بالفعل.",
         DUPLICATE_SECTION: "لدى هذا الفرع هذا القسم بالفعل.",

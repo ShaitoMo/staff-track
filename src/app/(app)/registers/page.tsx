@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { getSelectedBranchId } from "@/lib/session";
 import { Branch } from "@/types/branch";
 import { Register } from "@/types/register";
@@ -26,7 +26,7 @@ export default async function RegistersPage({
     let registersByBranch: Register[][];
 
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
         branchId = await getSelectedBranchId(branch, branches);
         const shown = branchId !== undefined ? branches.filter((b) => b.branchId === branchId) : branches;
         registersByBranch = await Promise.all(

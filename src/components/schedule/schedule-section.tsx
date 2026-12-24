@@ -13,7 +13,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
-import { fetchApi } from "@/lib/api-server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { addDays, formatDay, formatWeekRange, mondayOf, sortPeriods, weekDates } from "@/lib/coverage-rows";
 import { todayDateString } from "@/lib/instance-rows";
 import { buildRoleRows, indexWeek, NEEDS_DOT, OtherShift, summarizeWeek, toOtherShifts } from "@/lib/schedule-grid";
@@ -81,7 +81,7 @@ export async function ScheduleSection({
 
     try {
         [periods, requirements, registers, users, shifts] = await Promise.all([
-            fetchApi<ShiftPeriodView[]>(`/api/periods?branchId=${branchId}`),
+            fetchLocalized<ShiftPeriodView>(`/api/periods?branchId=${branchId}`),
             fetchApi<CoverageRequirementView[]>(`/api/coverage-requirements?branchId=${branchId}`),
             fetchApi<Register[]>(`/api/branches/${branchId}/registers`),
             fetchApi<SafeUser[]>(`/api/users?branch_id=${branchId}`),

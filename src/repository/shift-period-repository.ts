@@ -77,6 +77,7 @@ export class ShiftPeriodRepository {
                 data: {
                     branchId: data.branchId ?? null,
                     name: data.name,
+                    nameAr: data.nameAr,
                     defaultStart: data.defaultStart,
                     defaultEnd: data.defaultEnd,
                     sortOrder: data.sortOrder ?? 0,
@@ -89,9 +90,9 @@ export class ShiftPeriodRepository {
                 if (error.code === 'P2003') {
                     throw new BranchNotFoundError()
                 }
-                // the partial unique indexes: one name per branch, and one per chain-wide set
+                // the partial unique indexes: one name per branch, and one per chain-wide set, in each language
                 if (error.code === 'P2002') {
-                    throw new DuplicatePeriodNameError()
+                    throw ShiftPeriodRepository.duplicateName(error)
                 }
             }
             throw error
@@ -104,6 +105,7 @@ export class ShiftPeriodRepository {
                 where: { periodId },
                 data: {
                     name: data.name,
+                    nameAr: data.nameAr,
                     defaultStart: data.defaultStart,
                     defaultEnd: data.defaultEnd,
                     sortOrder: data.sortOrder,
@@ -118,7 +120,7 @@ export class ShiftPeriodRepository {
                     throw new ShiftPeriodNotFoundError()
                 }
                 if (error.code === 'P2002') {
-                    throw new DuplicatePeriodNameError()
+                    throw ShiftPeriodRepository.duplicateName(error)
                 }
             }
             throw error
@@ -149,11 +151,17 @@ export class ShiftPeriodRepository {
         }
     }
 
+    /** `meta` lists the violated index's columns, in a shape that differs by driver. */
+    private static duplicateName(error: Prisma.PrismaClientKnownRequestError): DuplicatePeriodNameError {
+        return new DuplicatePeriodNameError(JSON.stringify(error.meta ?? {}).includes('name_ar') ? 'nameAr' : 'name')
+    }
+
     private static toView(period: ShiftPeriodRow): ShiftPeriodView {
         return {
             periodId: period.periodId,
             branchId: period.branchId,
             name: period.name,
+            nameAr: period.nameAr,
             defaultStart: toTimeOnlyString(period.defaultStart),
             defaultEnd: toTimeOnlyString(period.defaultEnd),
             sortOrder: period.sortOrder,

@@ -8,12 +8,14 @@ import { OfflineBanner } from "@/components/layout/offline-banner";
 import { SessionEndedNotice } from "@/components/layout/session-ended-notice";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { StaffNav, StaffTabBar } from "@/components/layout/staff-nav";
-import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { getI18n } from "@/i18n/server";
+import { localText } from "@/lib/bilingual";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { getBranchPreference, getSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Branch } from "@/types/branch";
+import { Role } from "@/types/role";
 import { SafeUser } from "@/types/user";
 
 /**
@@ -31,20 +33,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
     const canManage = session.role === OWNER_ROLE || session.role === MANAGER_ROLE;
     const isOwner = session.role === OWNER_ROLE;
-    const [userResult, branchesResult, preference] = await Promise.all([
+    const [userResult, branchesResult, preference, roles] = await Promise.all([
         fetchApi<SafeUser>(`/api/users/${session.userId}`).then(
             (user) => user,
             () => null,
         ),
         canManage
-            ? fetchApi<Branch[]>("/api/branches").then(
+            ? fetchLocalized<Branch>("/api/branches").then(
                   (branches) => branches,
                   () => [],
               )
             : Promise.resolve([]),
         getBranchPreference(),
+        fetchApi<Role[]>("/api/roles").catch((): Role[] => []),
     ]);
-    const t = await getDictionary();
+    const { t, locale } = await getI18n();
+    const roleLabel = localText(session.role, roles.find((role) => role.name === session.role)?.nameAr ?? null, locale);
     const branches = branchesResult.map(({ branchId, name }) => ({ branchId, name }));
 
     return (
@@ -91,7 +95,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                         <StaffNav />
                     )}
                     <div className="ms-auto shrink-0">
-                        <AccountMenu userId={session.userId} name={userResult?.name ?? null} role={session.role} />
+                        <AccountMenu userId={session.userId} name={userResult?.name ?? null} role={roleLabel} />
                     </div>
                 </div>
             </header>

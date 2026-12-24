@@ -128,7 +128,8 @@ export const tasks = {
     saveChanges: words.saveChanges,
     createTask: "Create task",
     errors: {
-        title: "Title is required and can be at most 255 characters.",
+        title: "English title is required and can be at most 255 characters.",
+        titleAr: "Arabic title is required and can be at most 255 characters.",
         branchId: "Branch is required.",
         assignee: "Choose who this task is assigned to.",
         dueDate: "Choose a valid due date.",

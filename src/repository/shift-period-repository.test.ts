@@ -69,7 +69,20 @@ describe('a name already taken', () => {
         (db.shiftPeriod.update as jest.Mock).mockRejectedValue(duplicate);
         const times = { defaultStart: new Date('1970-01-01T07:00:00Z'), defaultEnd: new Date('1970-01-01T15:00:00Z') };
 
-        await expect(ShiftPeriodRepository.createPeriod({ branchId: 1, name: 'Morning', ...times })).rejects.toThrow(DuplicatePeriodNameError);
+        await expect(ShiftPeriodRepository.createPeriod({ branchId: 1, name: 'Morning', nameAr: 'صباحي', ...times })).rejects.toThrow(DuplicatePeriodNameError);
         await expect(ShiftPeriodRepository.updatePeriod(3, { name: 'Morning' })).rejects.toThrow(DuplicatePeriodNameError);
+    });
+
+    it('blames the Arabic field when that is the name taken', async () => {
+        // the shape the pg driver adapter reports the index's columns in
+        const arabic = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+            code: 'P2002',
+            clientVersion: 'test',
+            meta: { driverAdapterError: { cause: { constraint: { fields: ['branch_id', 'name_ar'] } } } },
+        });
+        (db.shiftPeriod.update as jest.Mock).mockRejectedValueOnce(duplicate).mockRejectedValueOnce(arabic);
+
+        await expect(ShiftPeriodRepository.updatePeriod(3, { name: 'Morning' })).rejects.toMatchObject({ field: 'name' });
+        await expect(ShiftPeriodRepository.updatePeriod(3, { nameAr: 'صباحي' })).rejects.toMatchObject({ field: 'nameAr' });
     });
 });

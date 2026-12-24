@@ -25,7 +25,7 @@ describe('SectionTypeService', () => {
     it('refuses a name already taken regardless of case, before inserting', async () => {
         nameTaken.mockResolvedValue(true);
 
-        await expect(SectionTypeService.createSectionType({ name: 'dairy FRIDGE' })).rejects.toThrow(DuplicateSectionTypeNameError);
+        await expect(SectionTypeService.createSectionType({ name: 'dairy FRIDGE', nameAr: 'براد الألبان' })).rejects.toThrow(DuplicateSectionTypeNameError);
         expect(createSectionType).not.toHaveBeenCalled();
     });
 
@@ -33,10 +33,13 @@ describe('SectionTypeService', () => {
         nameTaken.mockResolvedValue(false);
         nextDisplayOrder.mockResolvedValue(6);
 
-        await SectionTypeService.createSectionType({ name: 'Bakery' });
-        await SectionTypeService.createSectionType({ name: 'Deli', displayOrder: 1 });
+        await SectionTypeService.createSectionType({ name: 'Bakery', nameAr: 'المخبز' });
+        await SectionTypeService.createSectionType({ name: 'Deli', nameAr: 'الأجبان', displayOrder: 1 });
 
-        expect(createSectionType.mock.calls).toEqual([[{ name: 'Bakery', displayOrder: 6 }], [{ name: 'Deli', displayOrder: 1 }]]);
+        expect(createSectionType.mock.calls).toEqual([
+            [{ name: 'Bakery', nameAr: 'المخبز', displayOrder: 6 }],
+            [{ name: 'Deli', nameAr: 'الأجبان', displayOrder: 1 }],
+        ]);
     });
 
     it("checks a rename against every other type's name, not its own", async () => {

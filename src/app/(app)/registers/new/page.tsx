@@ -3,7 +3,7 @@ import { AccessMessage } from "@/components/layout/access-message";
 import { RegisterForm } from "@/components/registers/register-form";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchLocalized } from "@/lib/api-server";
 import { Branch } from "@/types/branch";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,7 +15,7 @@ export default async function NewRegisterPage() {
     let branches: Branch[];
 
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {
             return <AccessMessage title={t.registers.newTitle} message={t.registers.noCreateAccess} />;

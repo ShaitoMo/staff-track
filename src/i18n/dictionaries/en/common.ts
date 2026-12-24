@@ -17,6 +17,9 @@ export const common = {
     allBranches: "All branches",
     noBranch: "No branch",
     languageName: "English",
+    /** The two labels of a text entered in both languages: "Title (English)". */
+    inEnglish: (label: string) => `${label} (English)`,
+    inArabic: (label: string) => `${label} (Arabic)`,
     /** Between the items of a run-on list: "Morning, Evening". */
     listSeparator: ", ",
     /** A photo whose file is gone or that the viewer may no longer see. `title` is also the fallback tile's label; `description` is for the new-tab page only. */

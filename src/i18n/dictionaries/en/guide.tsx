@@ -41,7 +41,6 @@ export const guide = {
     referencePhoto: "Reference photo",
     photoOf: (n: number, total: number) => `Photo ${n} of ${total}`,
     photoTitle: words.title,
-    titlePlaceholder: "e.g. Top shelf, front",
     saveTitle: "Save title",
     replacePhoto: "Replace photo",
     moveEarlier: "Move earlier",
@@ -54,13 +53,14 @@ export const guide = {
     addASection: "Add a section",
     addSection: "Add section",
     enterName: "Enter a name.",
+    enterBothNames: "Enter the name in both languages.",
     newFolder: "New folder",
     addFolder: "Add folder",
     newSectionType: "New section type",
     addSectionType: "Add section type",
     rename: "Rename",
     folderName: "Folder name",
-    newNameFor: (name: string) => `New name for ${isolate(name)}`,
+    sectionTypeName: "Section type name",
     // section types page
     sectionTypesTitle: words.sectionTypes,
     sectionTypesIntro:

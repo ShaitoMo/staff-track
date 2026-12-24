@@ -1,7 +1,7 @@
 import { BranchFormInput, isBranchFormValid, validateBranchForm } from '@/lib/branch-form-validation';
 
 function input(overrides: Partial<BranchFormInput> = {}): BranchFormInput {
-    return { name: 'Main Branch', location: 'Beirut', ...overrides };
+    return { name: 'Main Branch', nameAr: 'الفرع الرئيسي', location: 'Beirut', ...overrides };
 }
 
 const noLocationYet = { hadLocation: false };
@@ -33,6 +33,10 @@ describe('validateBranchForm', () => {
     it.each([2, 101])('rejects a location of %d characters', (length) => {
         const errors = validateBranchForm(input({ location: 'a'.repeat(length) }), noLocationYet);
         expect(errors.location).toBeDefined();
+    });
+
+    it.each(['', ' ', 'ف', 'ف'.repeat(51)])('rejects an Arabic name of %j, blaming only that field', (nameAr) => {
+        expect(Object.keys(validateBranchForm(input({ nameAr }), noLocationYet))).toEqual(['nameAr']);
     });
 
     it('rejects clearing a location that was already set', () => {

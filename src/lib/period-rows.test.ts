@@ -9,6 +9,7 @@ function period(overrides: Partial<ShiftPeriodView>): ShiftPeriodView {
         periodId: 1,
         branchId: 1,
         name: 'Morning',
+        nameAr: null,
         defaultStart: '07:00',
         defaultEnd: '15:00',
         sortOrder: 0,

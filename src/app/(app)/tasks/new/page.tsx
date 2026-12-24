@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { AccessMessage } from "@/components/layout/access-message";
 import { TaskForm } from "@/components/tasks/task-form";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { getDictionary, getI18n } from "@/i18n/server";
+import { localizeNames } from "@/lib/bilingual";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { Branch } from "@/types/branch";
 import { Role } from "@/types/role";
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NewTaskPage() {
-    const t = await getDictionary();
+    const { t, locale } = await getI18n();
     let branches: Branch[];
     let roles: Role[];
     let users: SafeUser[];
@@ -23,7 +24,7 @@ export default async function NewTaskPage() {
 
     try {
         [branches, roles, users, userBranches] = await Promise.all([
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
             fetchApi<SafeUser[]>("/api/users"),
             fetchApi<UserBranch[]>("/api/user-branches"),
@@ -35,7 +36,7 @@ export default async function NewTaskPage() {
         throw error;
     }
 
-    const assignableRoles = roles.filter((role) => role.name !== OWNER_ROLE);
+    const assignableRoles = localizeNames(roles.filter((role) => role.name !== OWNER_ROLE), locale);
 
     return (
         <div className="flex flex-col gap-4">

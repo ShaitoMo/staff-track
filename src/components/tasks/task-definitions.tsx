@@ -3,8 +3,8 @@ import { TaskCards } from "@/components/tasks/task-cards";
 import { TaskTable } from "@/components/tasks/task-table";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ApiError } from "@/lib/api-client";
-import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { getI18n } from "@/i18n/server";
+import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { Branch } from "@/types/branch";
 import { Role } from "@/types/role";
 import { TaskViewWire } from "@/types/task";
@@ -12,7 +12,7 @@ import { buildTaskRows } from "@/lib/task-rows";
 
 /** The task definitions (not their dated instances): streams in behind the page's Suspense boundary. */
 export async function TaskDefinitions({ branchId }: { branchId?: number }) {
-    const t = await getDictionary();
+    const { t, locale } = await getI18n();
     let tasks: TaskViewWire[];
     let branches: Branch[];
     let roles: Role[];
@@ -20,7 +20,7 @@ export async function TaskDefinitions({ branchId }: { branchId?: number }) {
     try {
         [tasks, branches, roles] = await Promise.all([
             fetchApi<TaskViewWire[]>("/api/tasks"),
-            fetchApi<Branch[]>("/api/branches"),
+            fetchLocalized<Branch>("/api/branches"),
             fetchApi<Role[]>("/api/roles"),
         ]);
     } catch (error) {
@@ -30,7 +30,7 @@ export async function TaskDefinitions({ branchId }: { branchId?: number }) {
         throw error;
     }
 
-    const rows = buildTaskRows(tasks, branches, roles, branchId, t.tasks);
+    const rows = buildTaskRows(tasks, branches, roles, branchId, t.tasks, locale);
 
     return (
         <div className="flex flex-col gap-4">

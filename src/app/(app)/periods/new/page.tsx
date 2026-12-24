@@ -3,7 +3,7 @@ import { AccessMessage } from "@/components/layout/access-message";
 import { PeriodForm } from "@/components/periods/period-form";
 import { ApiError } from "@/lib/api-client";
 import { getDictionary } from "@/i18n/server";
-import { fetchApi } from "@/lib/api-server";
+import { fetchLocalized } from "@/lib/api-server";
 import { OWNER_ROLE } from "@/lib/rbac";
 import { getSelectedBranchId, getSession } from "@/lib/session";
 import { Branch } from "@/types/branch";
@@ -22,7 +22,7 @@ export default async function NewPeriodPage({
     let defaultBranchId: number | undefined;
 
     try {
-        branches = await fetchApi<Branch[]>("/api/branches");
+        branches = await fetchLocalized<Branch>("/api/branches");
         defaultBranchId = await getSelectedBranchId(branch, branches);
     } catch (error) {
         if (error instanceof ApiError && error.status === 403) {

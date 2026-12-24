@@ -4,6 +4,12 @@ An internal ops tool for a multi-branch market chain: scheduling, task tracking,
 
 ## Language
 
+### Text in two languages
+
+**Word library**:
+The built-in list of everyday supermarket words in English and Arabic. It covers a Role, Branch, Shift Period, Task or shelf-guide name entered in only one language, and fills in the other field on the forms. What a person typed always wins over it.
+_Avoid_: Dictionary (that is the interface's own strings), Auto-translate
+
 ### People & Access
 
 **User**:
@@ -11,7 +17,7 @@ A person with a login (phone + password) and exactly one Role. Covers the owner,
 _Avoid_: Employee, Staff member (as a formal term)
 
 **Role**:
-A named permission level assigned to a User (e.g. owner, manager, cashier, stocker). Only `owner` and `manager` are enforced by name in code; every other role is treated uniformly as self-scoped, with no built-in distinction between e.g. cashier and stocker. Only the Owner creates Roles, and a Role's name is fixed once created.
+A named permission level assigned to a User (e.g. owner, manager, cashier, stocker). Only `owner` and `manager` are enforced by name in code; every other role is treated uniformly as self-scoped, with no built-in distinction between e.g. cashier and stocker. Only the Owner creates Roles, and a Role's name is fixed once created; its Arabic name, which is display only, can be changed.
 _Avoid_: Permission, Group
 
 **Owner**:

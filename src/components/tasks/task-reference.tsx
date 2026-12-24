@@ -6,7 +6,8 @@ import { PhotoImage } from "@/components/layout/photo-image";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import { useT } from "@/i18n/client";
+import { useLocale, useT } from "@/i18n/client";
+import { localText } from "@/lib/bilingual";
 import { translateError } from "@/lib/error-messages";
 import { getTaskReference } from "@/lib/api/task-instances";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export function TaskReferencePhotos({ instanceId, className }: { instanceId: num
     const [images, setImages] = useState<GuideImageView[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const t = useT();
+    const locale = useLocale();
 
     useEffect(() => {
         let cancelled = false;
@@ -36,20 +38,23 @@ export function TaskReferencePhotos({ instanceId, className }: { instanceId: num
 
     return (
         <ul className={cn("grid grid-cols-2 gap-2 sm:grid-cols-3", className)}>
-            {images.map((image) => (
-                <li key={image.imageId}>
-                    <a
-                        href={image.fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
-                        aria-label={t.tasks.openReferencePhoto(image.title)}
-                    >
-                        <PhotoImage src={image.thumbUrl} alt="" loading="lazy" className="aspect-[4/3] w-full bg-muted object-cover" />
-                        {image.title ? <span className="truncate px-2 py-1.5 text-xs"><bdi>{image.title}</bdi></span> : null}
-                    </a>
-                </li>
-            ))}
+            {images.map((image) => {
+                const title = localText(image.title, image.titleAr, locale);
+                return (
+                    <li key={image.imageId}>
+                        <a
+                            href={image.fileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
+                            aria-label={t.tasks.openReferencePhoto(title)}
+                        >
+                            <PhotoImage src={image.thumbUrl} alt="" loading="lazy" className="aspect-[4/3] w-full bg-muted object-cover" />
+                            {title ? <span className="truncate px-2 py-1.5 text-xs"><bdi>{title}</bdi></span> : null}
+                        </a>
+                    </li>
+                );
+            })}
         </ul>
     );
 }

@@ -8,6 +8,7 @@ const FOLDER_SELECT = {
     branchSectionId: true,
     parentFolderId: true,
     name: true,
+    nameAr: true,
     displayOrder: true,
     isActive: true,
 } satisfies Prisma.GuideFolderSelect
@@ -78,7 +79,7 @@ export class GuideFolderRepository {
     }
 
     /** Appends to the end of its siblings. */
-    static async createFolder(data: { branchSectionId: number; parentFolderId: number | null; name: string }): Promise<GuideFolderView> {
+    static async createFolder(data: { branchSectionId: number; parentFolderId: number | null; name: string; nameAr: string }): Promise<GuideFolderView> {
         return db.$transaction(async (tx) => {
             const { _max } = await tx.guideFolder.aggregate({
                 where: { branchSectionId: data.branchSectionId, parentFolderId: data.parentFolderId },

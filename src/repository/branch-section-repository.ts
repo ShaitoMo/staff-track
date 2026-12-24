@@ -5,8 +5,8 @@ import { DuplicateBranchSectionError } from '@/exceptions/duplicate-branch-secti
 import { BranchSectionNotFoundError } from '@/exceptions/branch-section-not-found-error'
 
 const sectionInclude = {
-    sectionType: { select: { name: true } },
-    branch: { select: { name: true } },
+    sectionType: { select: { name: true, nameAr: true } },
+    branch: { select: { name: true, nameAr: true } },
 } satisfies Prisma.BranchSectionInclude
 
 type SectionRow = Prisma.BranchSectionGetPayload<{ include: typeof sectionInclude }>
@@ -102,8 +102,10 @@ export class BranchSectionRepository {
             branchSectionId: row.branchSectionId,
             branchId: row.branchId,
             branchName: row.branch.name,
+            branchNameAr: row.branch.nameAr,
             sectionTypeId: row.sectionTypeId,
             name: row.sectionType.name,
+            nameAr: row.sectionType.nameAr,
             displayOrder: row.displayOrder,
             isActive: row.isActive,
         }
