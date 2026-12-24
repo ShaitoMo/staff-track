@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeftIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
-import { backHref, visit, type PageTrail } from "@/lib/page-trail";
+import { backHref, browserMoved, headBack, open, startAt } from "@/lib/page-trail";
 import { TOUCH_HEIGHT } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 
@@ -21,45 +21,37 @@ import { cn } from "@/lib/utils";
 export function BackButton({ followsSwitcher }: { followsSwitcher: boolean }) {
     const t = useT();
     const href = useHref(followsSwitcher);
-    // `before`: the trail without the last visit. `returningTo`: where a move back is headed, until that page opens
-    const [{ trail, returningTo }, setState] = useState<{ trail: PageTrail; before: PageTrail; returningTo: string | null }>({
-        trail: [href],
-        before: [],
-        returningTo: null,
-    });
+    const [nav, setNav] = useState(() => startAt(href));
     const openedAt = useRef(0);
 
-    if (trail.at(-1) !== href) {
-        setState({ trail: visit(trail, href, { returning: returningTo === href }), before: trail, returningTo: null });
-    }
+    if (nav.trail.at(-1) !== href) setNav(open(nav, href));
 
     useLayoutEffect(() => {
         openedAt.current = performance.now();
     }, [href]);
 
     useEffect(() => {
-        // The browser's own arrow. Next listens too, and may have opened the page before this runs: a page
-        // opened since the event began was recorded as a plain visit, so that visit is redone as a return.
-        // A pop that stays on the page (useBackTrap closing a dialog) finds it opened earlier, and changes nothing.
+        // Next listens too, and may have opened the page before this runs
         function handlePopState(event: PopStateEvent) {
             const here = hrefOf(window.location.pathname, new URLSearchParams(window.location.search), followsSwitcher);
             const openedByThis = openedAt.current >= event.timeStamp;
-            setState((state) => {
-                if (state.trail.at(-1) !== here) return { ...state, returningTo: here };
-                return openedByThis ? { ...state, trail: visit(state.before, here, { returning: true }) } : state;
-            });
+            setNav((nav) => browserMoved(nav, here, openedByThis));
         }
         window.addEventListener("popstate", handlePopState);
         return () => window.removeEventListener("popstate", handlePopState);
     }, [followsSwitcher]);
 
-    const back = backHref(trail);
+    const back = backHref(nav.trail);
     if (back === null) return null;
 
     return (
         <Link
             href={back}
-            onClick={() => setState((state) => ({ ...state, returningTo: back }))}
+            onClick={(event) => {
+                // a new tab or window leaves this page where it is
+                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                setNav((nav) => headBack(nav, back));
+            }}
             // pulled out by its own padding, so the arrow lines up with the page title under it
             className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ms-2 mb-2 text-muted-foreground print:hidden", TOUCH_HEIGHT)}
         >
