@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon, XIcon } from "lucide-react";
 import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
+import { DiscardChangesDialog } from "@/components/layout/unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -64,11 +65,10 @@ export function SchedulingRulesEditor({
     const [error, setError] = useState<string | null>(null);
     const [message, setMessage] = useState<string | null>(null);
     const [pending, startTransition] = useTransition();
-    const [savedSnapshot, setSavedSnapshot] = useState(() =>
-        snapshot(initial.keepApart, new Map(initial.periodLimits.map(({ userId, periodIds }) => [userId, periodIds]))),
-    );
-    const current = snapshot(pairs, limits);
-    const dirty = current !== savedSnapshot;
+    const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+    // the rules as last saved: what Discard goes back to
+    const [saved, setSaved] = useState({ pairs, limits });
+    const dirty = snapshot(pairs, limits) !== snapshot(saved.pairs, saved.limits);
 
     const nameOf = (userId: number) => people.find((person) => person.userId === userId)?.name ?? `#${userId}`;
     const active = people.filter((person) => person.isActive);
@@ -97,6 +97,16 @@ export function SchedulingRulesEditor({
         setMessage(null);
     }
 
+    function discard() {
+        setConfirmingDiscard(false);
+        setPairs(saved.pairs);
+        setLimits(saved.limits);
+        setFirst("");
+        setSecond("");
+        setError(null);
+        setMessage(null);
+    }
+
     function save(event: React.FormEvent) {
         event.preventDefault();
         setError(null);
@@ -108,7 +118,7 @@ export function SchedulingRulesEditor({
                     keepApart: pairs,
                     periodLimits: [...limits].map(([userId, periodIds]) => ({ userId, periodIds })),
                 });
-                setSavedSnapshot(current);
+                setSaved({ pairs, limits });
                 setMessage(t.schedulingRules.saved);
                 router.refresh();
             } catch (caught) {
@@ -255,11 +265,15 @@ export function SchedulingRulesEditor({
                 <p role="status" className="me-auto self-center text-sm text-muted-foreground">
                     {dirty ? t.schedulingRules.unsaved : null}
                 </p>
+                <Button type="button" variant="outline" disabled={!dirty || pending} onClick={() => setConfirmingDiscard(true)}>
+                    {t.common.discardChanges.discard}
+                </Button>
                 <Button type="submit" disabled={pending}>
                     {pending && <Spinner data-icon="inline-start" />}
                     {t.schedulingRules.save}
                 </Button>
             </FormFooter>
+            <DiscardChangesDialog open={confirmingDiscard} onKeepEditing={() => setConfirmingDiscard(false)} onDiscard={discard} />
         </FormCard>
     );
 }

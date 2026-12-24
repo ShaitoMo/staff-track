@@ -4,7 +4,7 @@ import { useState, useTransition, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
-import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
+import { DiscardLink, FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
 import { useIsDirty } from "@/components/layout/unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -365,6 +365,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
             </FormSection>
 
             <FormFooter>
+                {mode === "edit" ? <DiscardLink href="/users" dirty={dirty && !pending} /> : null}
                 <Button type="submit" disabled={pending}>
                     {pending && <Spinner data-icon="inline-start" />}
                     {mode === "create" ? t.users.createUser : t.setup.saveChanges}

@@ -3,7 +3,7 @@
 import { useState, useTransition, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircleIcon } from "lucide-react";
-import { FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
+import { DiscardLink, FormAlerts, FormCard, FormFooter, FormSection } from "@/components/layout/form-card";
 import { useIsDirty } from "@/components/layout/unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -118,6 +118,7 @@ export function RegisterForm({ mode, branches, registerId, initialValues }: Regi
             </FormSection>
 
             <FormFooter>
+                {mode === "edit" ? <DiscardLink href="/registers" dirty={dirty && !pending} /> : null}
                 <Button type="submit" disabled={pending}>
                     {pending && <Spinner data-icon="inline-start" />}
                     {mode === "create" ? t.registers.createRegister : t.setup.saveChanges}

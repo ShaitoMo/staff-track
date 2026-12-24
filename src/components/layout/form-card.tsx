@@ -1,5 +1,10 @@
+"use client";
+
+import Link from "next/link";
 import { UnsavedChangesGuard } from "@/components/layout/unsaved-changes";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /**
@@ -42,11 +47,27 @@ export function FormSection({ legend, className, children }: { legend: string; c
     );
 }
 
-/** The end of the reading path, under its own rule. Its button grows to 44px on a touch screen, like the fields. */
+/** The end of the reading path, under its own rule. Its buttons grow to 44px on a touch screen, like the fields. */
 export function FormFooter({ children }: { children: React.ReactNode }) {
     return (
-        <div className="flex justify-end border-t border-border px-4 py-4 sm:px-6 [@media(pointer:coarse)]:*:data-[slot=button]:h-11">
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-4 sm:px-6 [@media(pointer:coarse)]:*:data-[slot=button]:h-11">
             {children}
         </div>
+    );
+}
+
+/**
+ * Discard, beside an edit page's Save: back to the list at `href` without saving. A link, so the
+ * card's `UnsavedChangesGuard` asks first, as for any other link. Off until there is something to discard.
+ */
+export function DiscardLink({ href, dirty }: { href: string; dirty: boolean }) {
+    const t = useT();
+    if (!dirty) {
+        return <Button type="button" variant="outline" disabled>{t.common.discardChanges.discard}</Button>;
+    }
+    return (
+        <Link href={href} data-slot="button" className={cn(buttonVariants({ variant: "outline" }))}>
+            {t.common.discardChanges.discard}
+        </Link>
     );
 }
