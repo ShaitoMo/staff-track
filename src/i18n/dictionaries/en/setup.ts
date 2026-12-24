@@ -171,6 +171,7 @@ export const roles = {
     who: "Who",
     noOneYet: "No one yet",
     andMore: (n: number) => plural("en", n, { one: "and 1 more", other: "and # more" }),
+    showLess: "Show less",
     arabicName: "Arabic name",
     arabicNameOf: (role: string) => `Arabic name of ${isolate(role)}`,
     editArabicNameOf: (role: string) => `Edit the Arabic name of ${isolate(role)}`,
