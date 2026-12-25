@@ -4,6 +4,7 @@ import { words } from "./words";
 
 export const layout = {
     skipToContent: "Skip to content",
+    opensInNewTab: "(opens in a new tab)",
     sections: "Sections",
     openMenu: "Open menu",
     closeMenu: "Close menu",
@@ -54,4 +55,5 @@ export const nav = {
     home: "Home",
     myTasks: "My tasks",
     guide: "Guide",
+    cooperativeAdmin: "Cooperative admin",
 };

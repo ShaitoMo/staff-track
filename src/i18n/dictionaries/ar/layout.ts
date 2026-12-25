@@ -5,6 +5,7 @@ import { words } from "./words";
 
 export const layout: typeof enLayout = {
     skipToContent: "انتقل إلى المحتوى",
+    opensInNewTab: "(يفتح في علامة تبويب جديدة)",
     sections: "الأقسام",
     openMenu: "فتح القائمة",
     closeMenu: "إغلاق القائمة",
@@ -52,4 +53,5 @@ export const nav: typeof enNav = {
     home: "الرئيسية",
     myTasks: "مهامي",
     guide: "الدليل",
+    cooperativeAdmin: "إدارة التعاونية",
 };

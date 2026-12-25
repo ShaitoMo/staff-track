@@ -3,16 +3,25 @@
 import { useId } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { isActive, navGroupsFor } from "@/components/layout/nav-items";
+import { ExternalLink } from "lucide-react";
+import { COOPERATIVE_ADMIN_URL, isActive, navGroupsFor } from "@/components/layout/nav-items";
 import { useT } from "@/i18n/client";
 import { TOUCH_HEIGHT } from "@/lib/touch";
 import { cn } from "@/lib/utils";
+
+// on Ledger Ink the app's blue focus outline is only 3.2:1, so it goes light here (14:1)
+const ITEM = cn(
+    "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-sidebar-foreground",
+    TOUCH_HEIGHT,
+);
+const ITEM_RESTING = "text-sidebar-foreground hover:bg-sidebar-accent/60";
 
 /**
  * The owner/manager sections, grouped by what they're for, on the dark sidebar tokens (globals.css);
  * the active one sits on a lighter Ledger Ink step in white. Shared by the desktop left bar and the
  * slide-out menu on narrow screens; `onCurrentPage` lets the menu close when the page already
- * showing is chosen, since that link doesn't navigate. A Manager doesn't get the Owner-only catalogues.
+ * showing, or the outside link, is chosen, since neither changes the page. A Manager doesn't get the Owner-only catalogues.
+ * Last comes the cooperative's own admin site, in a new tab so nothing unsaved here is lost.
  */
 export function SidebarNav({ isOwner, onCurrentPage }: { isOwner: boolean; onCurrentPage?: () => void }) {
     const pathname = usePathname();
@@ -38,13 +47,11 @@ export function SidebarNav({ isOwner, onCurrentPage }: { isOwner: boolean; onCur
                                         onClick={href === pathname ? onCurrentPage : undefined}
                                         aria-current={active ? "page" : undefined}
                                         className={cn(
-                                            // on Ledger Ink the app's blue focus outline is only 3.2:1, so it goes light here (14:1)
-                                            "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-sidebar-foreground",
+                                            ITEM,
                                             // where you are is a lighter surface and a heavier weight — never blue, which marks actions
                                             active
                                                 ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                                                : "text-sidebar-foreground hover:bg-sidebar-accent/60",
-                                            TOUCH_HEIGHT,
+                                                : ITEM_RESTING,
                                         )}
                                     >
                                         <Icon aria-hidden className={cn("size-4 shrink-0", active ? "text-sidebar-accent-foreground" : "text-sidebar-muted-foreground")} />
@@ -56,6 +63,11 @@ export function SidebarNav({ isOwner, onCurrentPage }: { isOwner: boolean; onCur
                     </ul>
                 </div>
             ))}
+            <a href={COOPERATIVE_ADMIN_URL} target="_blank" rel="noreferrer" onClick={onCurrentPage} className={cn(ITEM, ITEM_RESTING)}>
+                <ExternalLink aria-hidden className="size-4 shrink-0 text-sidebar-muted-foreground rtl:-scale-x-100" />
+                {t.nav.cooperativeAdmin}{" "}
+                <span className="sr-only">{t.layout.opensInNewTab}</span>
+            </a>
         </nav>
     );
 }
