@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse } from '@/lib/guide-errors'
 import { requireGuideAccess } from '@/lib/rbac'
@@ -27,6 +28,13 @@ export async function POST(
         const section = await BranchSectionService.getSection(branchSectionId);
         requireGuideAccess(user, { branchId: section.branchId, visibleToStaff: section.isActive }, BranchSectionNotFoundError, 'edit')
         const result = await BranchSectionService.reactivateSection(branchSectionId);
+        await recordAudit(req, user.userId, {
+            action: 'section.reactivate',
+            entityId: branchSectionId,
+            before: section,
+            after: { ...section, isActive: true },
+            counts: { ...result },
+        })
         return NextResponse.json(result, { status: 200 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to reactivate section');

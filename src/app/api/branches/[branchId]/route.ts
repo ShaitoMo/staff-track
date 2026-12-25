@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { BranchService } from '@/services/branch-service'
 import { BranchUpdateSchema } from '@/types/branch'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
 import { DuplicateBranchNameError } from '@/exceptions/duplicate-branch-name-error'
@@ -74,7 +75,9 @@ export async function PATCH(
     try {
         requireRole(user, [OWNER_ROLE]);
 
+        const before = await BranchService.getBranchById(branchId);
         const branch = await BranchService.updateBranch(branchId, parsed.data);
+        await recordAudit(req, user.userId, { action: 'branch.update', entityId: branchId, before, after: branch })
         return NextResponse.json(branch, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

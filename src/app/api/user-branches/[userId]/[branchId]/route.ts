@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { UserBranchService } from '@/services/user-branch-service'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { UserBranchNotFoundError } from '@/exceptions/user-branch-not-found-error'
 import { requireAuthenticated, forbiddenResponse, parseNumericId } from '@/lib/route-utils'
@@ -33,7 +34,9 @@ export async function DELETE(
     try {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, branchId)
+        const [link] = await UserBranchService.getUserBranches({ userId, branchId });
         await UserBranchService.removeUserFromBranch(userId, branchId);
+        await recordAudit(req, user.userId, { action: 'user.removeFromBranch', entityId: userId, before: link })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

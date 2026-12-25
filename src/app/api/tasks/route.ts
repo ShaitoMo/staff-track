@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils';
 import { TaskService } from "@/services/task-service";
 import { CreateTaskSchema } from "@/types/task";
+import { toDateOnlyString } from "@/types/date-only";
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from "@/lib/rbac";
 import { BranchNotFoundError } from "@/exceptions/branch-not-found-error";
 import { RoleNotFoundError } from "@/exceptions/role-not-found-error";
@@ -64,7 +66,13 @@ export async function POST(req: NextRequest) {
     try {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, validationResult.data.branch_id)
+        const { due_date, branch_section_id, guide_folder_id } = validationResult.data
         const task = await TaskService.createTask({ ...validationResult.data, assigned_by: user.userId });
+        await recordAudit(req, user.userId, {
+            action: 'task.create',
+            entityId: task.task_id,
+            after: { ...task, due_date: due_date ? toDateOnlyString(due_date) : null, branch_section_id, guide_folder_id },
+        })
         return NextResponse.json(task, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

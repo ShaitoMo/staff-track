@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server'
 // auth.ts pulls in `jose` (ESM-only); the service and logger would reach for Prisma and pino.
 jest.mock('@/lib/auth', () => ({ getCurrentUser: jest.fn() }))
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }))
+jest.mock('@/lib/audit', () => ({ recordAudit: jest.fn() }))
 jest.mock('@/services/role-service', () => ({ RoleService: { createRole: jest.fn() } }))
 
 import { getCurrentUser } from '@/lib/auth'

@@ -512,7 +512,7 @@ describe('saveScheduleDraft — the grid draft, all or nothing', () => {
     it('treats removing or moving a shift deleted meanwhile as already done', async () => {
         getShiftById.mockResolvedValue(null);
 
-        await expect(save([{ kind: 'remove', shift_id: 5 }, { kind: 'move', shift_id: 6, register_id: 4 }])).resolves.toBeUndefined();
+        await expect(save([{ kind: 'remove', shift_id: 5 }, { kind: 'move', shift_id: 6, register_id: 4 }])).resolves.toEqual([]);
         expect(deleteShiftRow).not.toHaveBeenCalled();
         expect(updateShiftRow).not.toHaveBeenCalled();
     });
@@ -530,5 +530,33 @@ describe('saveScheduleDraft — the grid draft, all or nothing', () => {
         await save([{ kind: 'move', shift_id: 5, register_id: 4 }]);
 
         expect(getOverlappingShifts).toHaveBeenCalledWith(expect.objectContaining({ registerId: 4, excludeShiftId: 5 }), TX);
+    });
+
+    it('reports each shift it added, moved or removed, as it was and as it is now', async () => {
+        getShiftById.mockImplementation(async (id) => saved(id));
+        updateShiftRow.mockImplementation(async (id) => ({ ...saved(id), register_id: null }));
+
+        const changes = await save([{ kind: 'remove', shift_id: 5 }, addNour, { kind: 'move', shift_id: 6, register_id: null }]);
+
+        expect(changes).toEqual([
+            { before: saved(5), after: null },
+            { before: null, after: saved(100) },
+            { before: saved(6), after: { ...saved(6), register_id: null } },
+        ]);
+    });
+
+    it('reports where a shift ended up, not each step, and nothing for one added then removed', async () => {
+        createShiftRow.mockResolvedValueOnce(saved(100)).mockResolvedValueOnce(saved(101));
+        getShiftById.mockImplementation(async (id) => saved(id));
+        updateShiftRow.mockImplementation(async (id) => ({ ...saved(id), register_id: null }));
+
+        const changes = await save([
+            addNour,
+            { ...addNour, ref: -2 },
+            { kind: 'move', shift_id: -1, register_id: null },
+            { kind: 'remove', shift_id: -2 },
+        ]);
+
+        expect(changes).toEqual([{ before: null, after: { ...saved(100), register_id: null } }]);
     });
 });

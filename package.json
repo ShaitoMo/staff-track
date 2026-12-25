@@ -10,7 +10,8 @@
     "lint": "eslint",
     "test": "jest",
     "job:top-up": "tsx src/jobs/top-up-instances.ts",
-    "job:sweep-photos": "tsx src/jobs/sweep-orphan-photos.ts"
+    "job:sweep-photos": "tsx src/jobs/sweep-orphan-photos.ts",
+    "job:prune-audit": "tsx src/jobs/prune-audit-entries.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1149.0",

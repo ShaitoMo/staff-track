@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { RegisterService } from '@/services/register-service'
 import { CreateRegisterSchema } from '@/types/register'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, parsed.data.branchId)
         const register = await RegisterService.createRegister(parsed.data);
+        await recordAudit(req, user.userId, { action: 'register.create', entityId: register.registerId, after: register })
         return NextResponse.json(register, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

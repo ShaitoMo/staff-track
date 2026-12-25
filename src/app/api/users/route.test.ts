@@ -4,6 +4,7 @@ import { AccessTokenPayload } from '@/types/auth'
 // auth.ts pulls in `jose` (ESM-only); the service and logger would reach for Prisma and pino.
 jest.mock('@/lib/auth', () => ({ getCurrentUser: jest.fn() }))
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }))
+jest.mock('@/lib/audit', () => ({ recordAudit: jest.fn() }))
 jest.mock('@/services/user-service', () => ({
     UserService: { createUser: jest.fn(), getAllUsers: jest.fn(), getUsersPage: jest.fn() },
 }))

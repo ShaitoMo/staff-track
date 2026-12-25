@@ -486,3 +486,29 @@ model GuideImage {
   @@index([branchSectionId, folderId])
   @@map("guide_images")
 }
+
+// ---------- Audit ----------
+
+// One thing a person did, as it stood at the time: written by the routes after the change succeeded
+// (src/lib/audit.ts), never edited, deleted after 12 months. No foreign keys on purpose: names are
+// copied in, so an entry still reads properly once what it describes is renamed or gone.
+model AuditEntry {
+  auditId      Int      @id @default(autoincrement()) @map("audit_id")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  userId       Int?     @map("user_id") // who did it; NULL for a failed sign-in, where nobody is known
+  userName     String?  @map("user_name") @db.VarChar
+  action       String   @db.VarChar // an AuditAction (src/types/audit.ts), e.g. 'shift.update'
+  entityId     Int?     @map("entity_id") // the row acted on; NULL for bulk actions and sign-ins
+  branchId     Int?     @map("branch_id") // NULL when it isn't about one branch
+  branchName   String?  @map("branch_name") @db.VarChar
+  branchNameAr String?  @map("branch_name_ar") @db.VarChar
+  details      Json // AuditDetails (src/types/audit.ts)
+  ip           String?  @db.VarChar
+
+  // newest first, whole or narrowed by one filter
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([branchId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_entries")
+}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ShiftService } from '@/services/shift-service'
 import { UpdateShiftSchema } from '@/types/shift'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { UserNotFoundError } from '@/exceptions/user-not-found-error'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
@@ -79,6 +80,7 @@ export async function PATCH(
         }
 
         const shift = await ShiftService.updateShift(shiftId, validationResult.data);
+        await recordAudit(req, user.userId, { action: 'shift.update', entityId: shiftId, before: existing, after: shift })
         return NextResponse.json(shift, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);
@@ -137,6 +139,7 @@ export async function DELETE(
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, existing.branch_id)
         await ShiftService.deleteShift(shiftId);
+        await recordAudit(req, user.userId, { action: 'shift.delete', entityId: shiftId, before: existing })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

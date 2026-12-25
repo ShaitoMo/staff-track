@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseNumericId } from '@/lib/route-utils'
 import { AttendanceService } from '@/services/attendance-service';
 import { UpdateAttendanceSchema } from '@/types/attendance';
@@ -61,6 +62,7 @@ export async function PATCH(
         requireBranchAccess(user, existing.branch_id)
 
         const attendance = await AttendanceService.updateAttendance(existing, validationResult.data);
+        await recordAudit(req, user.userId, { action: 'attendance.update', entityId: attendanceId, before: existing, after: attendance })
         return NextResponse.json(attendance, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { PeriodService } from '@/services/period-service'
 import { UpdatePeriodSchema } from '@/types/shift-period'
@@ -82,7 +83,7 @@ export async function PATCH(
         return user;
     }
 
-    const existing = await PeriodService.getPeriodById(periodId);
+    const existing = await PeriodService.getPeriodView(periodId);
 
     if (!existing) {
         return appErrorResponse(new ShiftPeriodNotFoundError('Period not found'), 404);
@@ -98,6 +99,7 @@ export async function PATCH(
     try {
         assertMayTouchPeriod(user, existing.branchId)
         const period = await PeriodService.updatePeriod(periodId, parsed.data);
+        await recordAudit(req, user.userId, { action: 'period.update', entityId: periodId, before: existing, after: period })
         return NextResponse.json(period, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);
@@ -132,7 +134,7 @@ export async function DELETE(
         return user;
     }
 
-    const existing = await PeriodService.getPeriodById(periodId);
+    const existing = await PeriodService.getPeriodView(periodId);
 
     if (!existing) {
         return appErrorResponse(new ShiftPeriodNotFoundError('Period not found'), 404);
@@ -141,6 +143,7 @@ export async function DELETE(
     try {
         assertMayTouchPeriod(user, existing.branchId)
         await PeriodService.deletePeriod(periodId);
+        await recordAudit(req, user.userId, { action: 'period.delete', entityId: periodId, before: existing })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

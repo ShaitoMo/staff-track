@@ -301,6 +301,7 @@ const PERIOD_LIMITS: [BranchKey, string, PeriodName][] = [
 // ---------- Seed ----------
 
 async function wipe() {
+  await prisma.auditEntry.deleteMany();
   // FK-safe (child -> parent) order
   await prisma.media.deleteMany();
   await prisma.taskInstance.deleteMany();

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse } from '@/lib/guide-errors'
 import { requireGuideAccess } from '@/lib/rbac'
@@ -27,6 +28,14 @@ export async function POST(
         const folder = await GuideFolderService.getFolder(folderId);
         requireGuideAccess(user, folder, GuideFolderNotFoundError, 'edit')
         const result = await GuideFolderService.reactivateFolder(folder);
+        await recordAudit(req, user.userId, {
+            action: 'folder.reactivate',
+            entityId: folderId,
+            branchId: folder.branchId,
+            before: folder.view,
+            after: { ...folder.view, isActive: true },
+            counts: { ...result },
+        })
         return NextResponse.json(result, { status: 200 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to reactivate folder');

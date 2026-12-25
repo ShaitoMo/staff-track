@@ -1,4 +1,4 @@
-import { ShiftPeriodRepository, ShiftPeriodRecord } from '@/repository/shift-period-repository'
+import { ShiftPeriodRepository } from '@/repository/shift-period-repository'
 import { BranchRepository } from '@/repository/branch-repository'
 import { CreatePeriodInput, ShiftPeriodView, UpdatePeriodInput } from '@/types/shift-period'
 
@@ -11,11 +11,6 @@ export class PeriodService {
 
     static async getPeriodView(periodId: number): Promise<ShiftPeriodView | null> {
         return ShiftPeriodRepository.getPeriodView(periodId)
-    }
-
-    /** Minimal read — used by route guards to resolve a period's branch (null = chain-wide) before an edit. */
-    static async getPeriodById(periodId: number): Promise<ShiftPeriodRecord | null> {
-        return ShiftPeriodRepository.getPeriodById(periodId)
     }
 
     static async createPeriod(data: CreatePeriodInput): Promise<ShiftPeriodView> {

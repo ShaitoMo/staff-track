@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils'
 import { CoverageRequirementService } from '@/services/coverage-requirement-service'
 import { UpdateCoverageRequirementSchema } from '@/types/coverage-requirement'
@@ -49,6 +50,12 @@ export async function PATCH(
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, existing.branchId)
         const requirement = await CoverageRequirementService.updateRequirement(requirementId, validationResult.data);
+        await recordAudit(req, user.userId, {
+            action: 'coverage.update',
+            entityId: requirementId,
+            before: existing,
+            after: { ...existing, requiredCount: requirement.requiredCount },
+        })
         return NextResponse.json(requirement, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);
@@ -92,6 +99,7 @@ export async function DELETE(
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, existing.branchId)
         await CoverageRequirementService.deleteRequirement(requirementId);
+        await recordAudit(req, user.userId, { action: 'coverage.delete', entityId: requirementId, before: existing })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

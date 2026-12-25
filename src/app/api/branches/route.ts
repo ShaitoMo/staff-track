@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { BranchService } from '@/services/branch-service'
 import { CreateBranchSchema } from '@/types/branch'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
 import { MANAGER_ROLE, OWNER_ROLE, requireRole } from '@/lib/rbac'
 import { DuplicateBranchNameError } from '@/exceptions/duplicate-branch-name-error'
@@ -49,6 +50,7 @@ export async function POST(req: NextRequest) {
     try {
         requireRole(user, [OWNER_ROLE])
         const branch = await BranchService.createBranch(parsed.data);
+        await recordAudit(req, user.userId, { action: 'branch.create', entityId: branch.branchId, after: branch })
         return NextResponse.json(branch, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

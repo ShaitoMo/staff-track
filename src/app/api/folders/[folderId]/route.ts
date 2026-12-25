@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse } from '@/lib/guide-errors'
 import { requireGuideAccess } from '@/lib/rbac'
@@ -62,8 +63,10 @@ export async function PATCH(
     }
 
     try {
-        requireFolderAccess(user, await GuideFolderService.getFolder(folderId), 'edit')
+        const existing = await GuideFolderService.getFolder(folderId);
+        requireFolderAccess(user, existing, 'edit')
         const folder = await GuideFolderService.updateFolder(folderId, parsed.data);
+        await recordAudit(req, user.userId, { action: 'folder.update', entityId: folderId, branchId: existing.branchId, before: existing.view, after: folder })
         return NextResponse.json(folder, { status: 200 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to update folder');
@@ -88,8 +91,18 @@ export async function DELETE(
     }
 
     try {
-        requireFolderAccess(user, await GuideFolderService.getFolder(folderId), 'edit')
+        const existing = await GuideFolderService.getFolder(folderId);
+        requireFolderAccess(user, existing, 'edit')
+        const hidden = await GuideFolderService.getDeactivationImpact(folderId);
         await GuideFolderService.deactivateFolder(folderId);
+        await recordAudit(req, user.userId, {
+            action: 'folder.deactivate',
+            entityId: folderId,
+            branchId: existing.branchId,
+            before: existing.view,
+            after: { ...existing.view, isActive: false },
+            counts: { ...hidden },
+        })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to deactivate folder');

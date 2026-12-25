@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils'
 import { AttendanceService } from '@/services/attendance-service';
 import { AttendanceFiltersSchema, CreateAttendanceSchema } from '@/types/attendance';
@@ -83,6 +84,7 @@ export async function POST(req: NextRequest) {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, validationResult.data.branch_id)
         const attendance = await AttendanceService.createAttendance(validationResult.data);
+        await recordAudit(req, user.userId, { action: 'attendance.create', entityId: attendance.attendance_id, after: attendance })
         return NextResponse.json(attendance, { status: 201 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
 import { PeriodService } from '@/services/period-service'
 import { CreatePeriodSchema, PeriodFiltersSchema } from '@/types/shift-period'
@@ -77,6 +78,7 @@ export async function POST(req: NextRequest) {
         }
 
         const period = await PeriodService.createPeriod(parsed.data);
+        await recordAudit(req, user.userId, { action: 'period.create', entityId: period.periodId, after: period })
         return NextResponse.json(period, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

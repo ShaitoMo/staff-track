@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseJsonBody } from '@/lib/route-utils'
 import { guideErrorResponse, queryFlag } from '@/lib/guide-errors'
 import { OWNER_ROLE, requireRole } from '@/lib/rbac'
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
     try {
         requireRole(user, [OWNER_ROLE])
         const sectionType = await SectionTypeService.createSectionType(parsed.data);
+        await recordAudit(req, user.userId, { action: 'sectionType.create', entityId: sectionType.sectionTypeId, after: sectionType })
         return NextResponse.json(sectionType, { status: 201 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to create section type');

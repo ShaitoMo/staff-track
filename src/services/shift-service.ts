@@ -11,6 +11,7 @@ import {
     CopyWeekResult,
     CreateShiftInput,
     SaveScheduleDraftInput,
+    ShiftChange,
     ShiftFiltersInput,
     ShiftView,
     UpdateShiftInput,
@@ -174,8 +175,10 @@ export class ShiftService {
      *
      * Removing or moving a shift someone deleted meanwhile counts as done, so it can't block the
      * rest. A shift at another branch is refused as not found: the caller's access is to this one.
+     *
+     * Answers with each shift touched, as it stood before the save and after it, for the audit log.
      */
-    static async saveScheduleDraft(data: SaveScheduleDraftInput & { created_by: number }): Promise<void> {
+    static async saveScheduleDraft(data: SaveScheduleDraftInput & { created_by: number }): Promise<ShiftChange[]> {
         const branchId = data.branch_id
         await BranchRepository.assertExists(branchId)
 
@@ -192,9 +195,13 @@ export class ShiftService {
             }
         }
 
-        await ShiftRepository.withScheduleLock(branchId, data.week_start, async (tx) => {
+        return ShiftRepository.withScheduleLock(branchId, data.week_start, async (tx) => {
             const created = new Map<number, number>()
             const real = (shiftId: number) => created.get(shiftId) ?? shiftId
+            const touched = new Map<number, ShiftChange>()
+            // a shift changed twice keeps where it started and where it ended up
+            const note = (shiftId: number, before: ShiftView | null, after: ShiftView | null) =>
+                touched.set(shiftId, { before: touched.has(shiftId) ? touched.get(shiftId)!.before : before, after })
 
             for (const change of data.changes) {
                 if (change.kind === 'add') {
@@ -208,6 +215,7 @@ export class ShiftService {
                         tx,
                     )
                     created.set(change.ref, shift.shift_id)
+                    note(shift.shift_id, null, shift)
                     continue
                 }
 
@@ -218,15 +226,19 @@ export class ShiftService {
 
                 if (change.kind === 'remove') {
                     await ShiftRepository.deleteShift(shiftId, tx)
+                    note(shiftId, before, null)
                 } else {
                     await ShiftService.assertRegisterFree(
                         change.register_id,
                         { ...ShiftService.mergeSpan(before, {}), excludeShiftId: shiftId },
                         tx,
                     )
-                    await ShiftRepository.updateShift(shiftId, { register_id: change.register_id }, tx)
+                    note(shiftId, before, await ShiftRepository.updateShift(shiftId, { register_id: change.register_id }, tx))
                 }
             }
+
+            // one added then removed in the same draft never existed
+            return [...touched.values()].filter(({ before, after }) => before !== null || after !== null)
         })
     }
 

@@ -7,6 +7,10 @@ export class RoleService {
         return RoleRepository.getAllRoles()
     }
 
+    static async getRoleById(roleId: number): Promise<Role | null> {
+        return RoleRepository.getRoleById(roleId)
+    }
+
     static async createRole(data: CreateRoleInput): Promise<Role> {
         if (await RoleRepository.nameTaken(data.name)) {
             throw new DuplicateRoleNameError()

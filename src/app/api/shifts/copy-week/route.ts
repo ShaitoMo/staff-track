@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
 import { ShiftService } from '@/services/shift-service'
 import { CopyWeekSchema } from '@/types/shift'
+import { toDateOnlyString } from '@/types/date-only'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
 import { EmptySourceWeekError } from '@/exceptions/empty-source-week-error'
@@ -31,6 +33,14 @@ export async function POST(req: NextRequest) {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, parsed.data.branch_id)
         const result = await ShiftService.copyWeek({ ...parsed.data, created_by: user.userId });
+        if (result.created > 0) {
+            await recordAudit(req, user.userId, {
+                action: 'schedule.copyWeek',
+                branchId: parsed.data.branch_id,
+                subject: { weekStart: toDateOnlyString(parsed.data.week_start) },
+                counts: { created: result.created, skipped: result.skipped },
+            })
+        }
         return NextResponse.json(result, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

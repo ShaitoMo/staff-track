@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils'
 import { TaskInstanceService } from '@/services/task-instance-service'
 import { ReviewTaskInstanceSchema } from '@/types/task-instance'
@@ -45,6 +46,13 @@ export async function PATCH(
             decision: validationResult.data.decision,
             reviewedBy: user.userId,
         });
+
+        await recordAudit(req, user.userId, {
+            action: validationResult.data.decision === 'verified' ? 'task.verify' : 'task.reject',
+            entityId: instance.instance_id,
+            branchId: instance.task.branch_id,
+            subject: { title: instance.task.title, title_ar: instance.task.title_ar, due_date: instance.due_date },
+        })
 
         return NextResponse.json(instance, { status: 200 })
     } catch (error) {

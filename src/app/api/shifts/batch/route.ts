@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
 import { ShiftService } from '@/services/shift-service'
 import { SaveScheduleDraftSchema } from '@/types/shift'
+import { toDateOnlyString } from '@/types/date-only'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { UserNotFoundError } from '@/exceptions/user-not-found-error'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
@@ -39,7 +41,13 @@ export async function POST(req: NextRequest) {
     try {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, parsed.data.branch_id)
-        await ShiftService.saveScheduleDraft({ ...parsed.data, created_by: user.userId });
+        const items = await ShiftService.saveScheduleDraft({ ...parsed.data, created_by: user.userId });
+        await recordAudit(req, user.userId, {
+            action: 'schedule.saveDraft',
+            branchId: parsed.data.branch_id,
+            subject: { weekStart: toDateOnlyString(parsed.data.week_start) },
+            items,
+        })
         return new NextResponse(null, { status: 204 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);
