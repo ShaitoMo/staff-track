@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { recordAudit } from '@/lib/audit'
-import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, verifyAccessToken, verifyRefreshToken } from '@/lib/auth'
+import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, verifyAccessToken } from '@/lib/auth'
+import { AuthService } from '@/services/auth-service'
 
 /** POST /api/auth/logout — clears both cookies; nothing server-side to revoke since tokens are stateless. */
 export async function POST(req: NextRequest) {
@@ -16,11 +17,19 @@ export async function POST(req: NextRequest) {
     return res
 }
 
-/** This path is public, so proxy.ts stamps no identity on it. Null once both tokens have lapsed: nobody can be named. */
+/**
+ * This path is public, so proxy.ts stamps no identity on it. Null when the session had already ended
+ * (lapsed, or closed by a password change or deactivation), and when that can't be checked: signing out must still work.
+ */
 async function signedInUserId(req: NextRequest): Promise<number | null> {
     const access = req.cookies.get(ACCESS_COOKIE_NAME)?.value
     const refresh = req.cookies.get(REFRESH_COOKIE_NAME)?.value
-    const session = (access && await verifyAccessToken(access)) || (refresh && await verifyRefreshToken(refresh)) || null
+    const current = access ? await verifyAccessToken(access) : null
 
-    return session?.userId ?? null
+    if (current || !refresh) {
+        return current?.userId ?? null
+    }
+
+    const renewed = await AuthService.refresh(refresh).catch(() => null)
+    return renewed ? (await verifyAccessToken(renewed))?.userId ?? null : null
 }

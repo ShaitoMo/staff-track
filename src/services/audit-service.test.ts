@@ -112,6 +112,23 @@ describe('AuditService.record', () => {
         expect(details().changes).toEqual([{ field: 'clockOut', from: null, to: '2026-12-24T14:00:00.000Z' }]);
     });
 
+    it('records a value filled in for the first time, which a view may give as undefined', async () => {
+        await AuditService.record({
+            action: 'branch.update',
+            entityId: 1,
+            before: { branchId: 1, name: 'Hamra', location: undefined },
+            after: { branchId: 1, name: 'Hamra', location: 'Main street' },
+        }, SARA);
+
+        expect(details().changes).toEqual([{ field: 'location', from: null, to: 'Main street' }]);
+    });
+
+    it('does not report a field only one of the two views has', async () => {
+        await AuditService.record({ action: 'task.update', entityId: 1, before: { title: 'Old', due_date: '2026-12-28' }, after: { title: 'New' } }, SARA);
+
+        expect(details().changes).toEqual([{ field: 'title', from: 'Old', to: 'New' }]);
+    });
+
     it('writes nothing when an edit changed nothing', async () => {
         await AuditService.record({ action: 'shift.update', entityId: 5, before: shift, after: { ...shift, updated_at: new Date() } }, SARA);
 

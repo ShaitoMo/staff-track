@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
         await recordAudit(req, user.userId, {
             action: 'schedule.saveDraft',
             branchId: parsed.data.branch_id,
-            subject: { week_start: toDateOnlyString(parsed.data.week_start) },
+            subject: { weekStart: toDateOnlyString(parsed.data.week_start) },
             items,
         })
         return new NextResponse(null, { status: 204 })

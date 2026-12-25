@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
     try {
         const { accessToken, refreshToken, userId } = await AuthService.login(validationResult.data)
         clearLoginAttempts(phone)
-        await recordAudit(req, userId, { action: 'session.signIn' })
         const user = await UserService.getUserById(userId)
+        await recordAudit(req, userId, { action: 'session.signIn' })
 
         const res = NextResponse.json(user, { status: 200 })
         res.cookies.set(ACCESS_COOKIE_NAME, accessToken, accessCookieOptions)

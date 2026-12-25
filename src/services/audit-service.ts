@@ -17,7 +17,7 @@ import {
 const MAX_PHONE_LENGTH = 50;
 
 /** Fields holding ids (or lists of them), and what the ids point at. */
-const NAME_KIND: Partial<Record<string, AuditNameKind>> = {
+const NAME_KIND: Partial<Record<AuditField, AuditNameKind>> = {
     userId: 'user',
     assignedTo: 'user',
     keepApart: 'user',
@@ -43,6 +43,7 @@ const SUBJECT_FIELDS: ReadonlySet<AuditField> = new Set<AuditField>([
 ]);
 
 const isAuditField = (field: string): field is AuditField => (AUDIT_FIELDS as readonly string[]).includes(field);
+const nameKindOf = (field: string): AuditNameKind | undefined => (isAuditField(field) ? NAME_KIND[field] : undefined);
 const toCamelCase = (key: string): string => key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 const isEmpty = (value: AuditValue | undefined): boolean => value === undefined || value === null;
 
@@ -67,6 +68,8 @@ export class AuditService {
             AuditService.collectIds(branchId, 'branch', ids);
 
             const names = await AuditRepository.getNames(ids);
+            // nameIds rebuilds the same structure, only with ids swapped for refs, which its type can't say
+            const named = AuditService.nameIds(details, undefined, names) as unknown as AuditDetails;
             const branch = branchId === null ? undefined : names.branch?.get(branchId);
 
             await AuditRepository.create({
@@ -77,7 +80,7 @@ export class AuditService {
                 branchId,
                 branchName: branch?.name ?? null,
                 branchNameAr: branch?.nameAr ?? null,
-                details: AuditService.nameIds(details, undefined, names) as unknown as AuditDetails,
+                details: named,
                 ip: actor.ip,
             });
         } catch (error) {
@@ -112,7 +115,7 @@ export class AuditService {
         const items = event.items?.map(AuditService.describeItem).filter((item) => item.kind !== 'changed' || item.changes.length > 0);
 
         return {
-            subject: { ...AuditService.subjectOf(event), ...AuditService.allowedFields(event.subject) },
+            subject: { ...AuditService.subjectOf(event), ...AuditService.filledIn(event.subject) },
             changes: AuditService.changesBetween(event),
             ...(event.counts && { counts: event.counts }),
             ...(items && { items }),
@@ -132,8 +135,12 @@ export class AuditService {
 
     /** The row as it was before the action, or as created. */
     private static subjectOf({ before, after }: AuditSnapshot): AuditSubject {
-        const fields = Object.entries(AuditService.allowedFields(before ?? after));
-        return Object.fromEntries(fields.filter(([field, value]) => SUBJECT_FIELDS.has(field as AuditField) && !isEmpty(value)));
+        const fields = Object.entries(AuditService.filledIn(before ?? after));
+        return Object.fromEntries(fields.filter(([field]) => SUBJECT_FIELDS.has(field as AuditField)));
+    }
+
+    private static filledIn(row: object | null | undefined): AuditSubject {
+        return Object.fromEntries(Object.entries(AuditService.allowedFields(row)).filter(([, value]) => !isEmpty(value)));
     }
 
     /**
@@ -157,11 +164,12 @@ export class AuditService {
             .map((field) => ({ field, [side]: row[field] }));
     }
 
+    /** A key a view gives as undefined is an empty value, so it becomes null; a key it lacks stays absent. */
     private static allowedFields(row: object | null | undefined): AuditSubject {
         const fields = Object.entries(row ?? {})
             .map(([key, value]) => [toCamelCase(key), value] as const)
-            .filter(([field, value]) => isAuditField(field) && value !== undefined)
-            .map(([field, value]) => [field, value instanceof Date ? value.toISOString() : value]);
+            .filter(([field]) => isAuditField(field))
+            .map(([field, value]) => [field, value instanceof Date ? value.toISOString() : value ?? null]);
 
         return Object.fromEntries(fields);
     }
@@ -176,9 +184,9 @@ export class AuditService {
      * the field it belongs to; a list passes its own kind down to its members.
      */
     private static childKinds(value: object): [string, unknown, AuditNameKind | undefined][] {
-        const changed = 'field' in value ? NAME_KIND[String(value.field)] : undefined;
+        const changed = 'field' in value ? nameKindOf(String(value.field)) : undefined;
         return Object.entries(value).map(([key, child]) =>
-            [key, child, key === 'from' || key === 'to' ? changed : NAME_KIND[key]]);
+            [key, child, key === 'from' || key === 'to' ? changed : nameKindOf(key)]);
     }
 
     private static collectIds(value: unknown, kind: AuditNameKind | undefined, into: AuditNameIds): void {

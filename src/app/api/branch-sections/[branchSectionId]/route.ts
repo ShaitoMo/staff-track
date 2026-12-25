@@ -87,8 +87,15 @@ export async function DELETE(
     try {
         const existing = await BranchSectionService.getSection(branchSectionId);
         requireGuideAccess(user, { branchId: existing.branchId, visibleToStaff: existing.isActive }, BranchSectionNotFoundError, 'edit')
+        const hidden = await BranchSectionService.getDeactivationImpact(branchSectionId);
         await BranchSectionService.deactivateSection(branchSectionId);
-        await recordAudit(req, user.userId, { action: 'section.deactivate', entityId: branchSectionId, before: existing, after: { ...existing, isActive: false } })
+        await recordAudit(req, user.userId, {
+            action: 'section.deactivate',
+            entityId: branchSectionId,
+            before: existing,
+            after: { ...existing, isActive: false },
+            counts: { ...hidden },
+        })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to deactivate section');

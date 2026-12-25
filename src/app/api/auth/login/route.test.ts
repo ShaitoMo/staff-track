@@ -37,6 +37,14 @@ describe('POST /api/auth/login: audit', () => {
         expect(recordAudit).toHaveBeenCalledWith(expect.anything(), 5, { action: 'session.signIn' })
     })
 
+    it('records nothing when the sign-in fails partway', async () => {
+        mockedLogin.mockResolvedValue({ accessToken: 'a', refreshToken: 'r', userId: 5 });
+        (UserService.getUserById as jest.Mock).mockRejectedValue(new Error('db down'))
+
+        expect((await signIn('70000004')).status).toBe(500)
+        expect(recordAudit).not.toHaveBeenCalled()
+    })
+
     it('records the number a failed sign-in tried', async () => {
         mockedLogin.mockRejectedValue(new InvalidCredentialsError())
 

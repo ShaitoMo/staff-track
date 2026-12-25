@@ -5,12 +5,14 @@ jest.mock('@/lib/auth', () => ({
     ACCESS_COOKIE_NAME: 'stafftrack_access',
     REFRESH_COOKIE_NAME: 'stafftrack_refresh',
     verifyAccessToken: jest.fn(),
-    verifyRefreshToken: jest.fn(),
 }))
+jest.mock('@/services/auth-service', () => ({ AuthService: { refresh: jest.fn() } }))
 jest.mock('@/lib/audit', () => ({ recordAudit: jest.fn() }))
 
 import { recordAudit } from '@/lib/audit'
-import { verifyAccessToken, verifyRefreshToken } from '@/lib/auth'
+import { verifyAccessToken } from '@/lib/auth'
+import { AuthService } from '@/services/auth-service'
+import { InvalidRefreshTokenError } from '@/exceptions/invalid-refresh-token-error'
 import { POST } from './route'
 
 const signOut = (cookie: string) => POST(new NextRequest('http://localhost/api/auth/logout', { method: 'POST', headers: { cookie } }))
@@ -26,10 +28,18 @@ describe('POST /api/auth/logout: audit', () => {
     })
 
     it('still knows who it was once the short access token has lapsed', async () => {
-        (verifyRefreshToken as jest.Mock).mockResolvedValue({ userId: 5 })
+        (AuthService.refresh as jest.Mock).mockResolvedValue('fresh');
+        (verifyAccessToken as jest.Mock).mockImplementation(async (token) => (token === 'fresh' ? { userId: 5 } : null))
 
         await signOut('stafftrack_refresh=r')
         expect(recordAudit).toHaveBeenCalledWith(expect.anything(), 5, { action: 'session.signOut' })
+    })
+
+    it('adds no entry for a session already ended elsewhere, such as by a password change', async () => {
+        (AuthService.refresh as jest.Mock).mockRejectedValue(new InvalidRefreshTokenError())
+
+        expect((await signOut('stafftrack_refresh=r')).status).toBe(204)
+        expect(recordAudit).not.toHaveBeenCalled()
     })
 
     it('signs out without an entry when nobody can be identified', async () => {

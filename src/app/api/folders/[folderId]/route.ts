@@ -93,6 +93,7 @@ export async function DELETE(
     try {
         const existing = await GuideFolderService.getFolder(folderId);
         requireFolderAccess(user, existing, 'edit')
+        const hidden = await GuideFolderService.getDeactivationImpact(folderId);
         await GuideFolderService.deactivateFolder(folderId);
         await recordAudit(req, user.userId, {
             action: 'folder.deactivate',
@@ -100,6 +101,7 @@ export async function DELETE(
             branchId: existing.branchId,
             before: existing.view,
             after: { ...existing.view, isActive: false },
+            counts: { ...hidden },
         })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
