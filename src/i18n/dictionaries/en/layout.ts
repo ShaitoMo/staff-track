@@ -10,6 +10,7 @@ export const layout = {
     account: (who: string) => `Account: ${isolate(who)}`,
     logOut: "Log out",
     back: "Back",
+    opensInNewTab: "(opens in a new tab)",
     branch: words.branch,
     branchTrigger: (name: string) => `Branch: ${isolate(name)}. Change branch`,
     onlyThisBranch: "Only this branch",
@@ -54,4 +55,5 @@ export const nav = {
     home: "Home",
     myTasks: "My tasks",
     guide: "Guide",
+    cooperativeAdmin: "Cooperative admin",
 };

@@ -11,6 +11,7 @@ export const layout: typeof enLayout = {
     account: (who) => `الحساب: ${isolate(who)}`,
     logOut: "تسجيل الخروج",
     back: "رجوع",
+    opensInNewTab: "(يفتح في علامة تبويب جديدة)",
     branch: words.branch,
     branchTrigger: (name) => `الفرع: ${isolate(name)}. تغيير الفرع`,
     onlyThisBranch: "هذا الفرع فقط",
@@ -52,4 +53,5 @@ export const nav: typeof enNav = {
     home: "الرئيسية",
     myTasks: "مهامي",
     guide: "الدليل",
+    cooperativeAdmin: "إدارة التعاونية",
 };

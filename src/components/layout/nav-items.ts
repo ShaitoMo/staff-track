@@ -70,6 +70,9 @@ export function navGroupsFor(isOwner: boolean): typeof MANAGER_NAV_GROUPS {
     }));
 }
 
+/** The cooperative's own admin site, a separate app with its own login. */
+export const COOPERATIVE_ADMIN_URL = "https://application.nassereddine.com/ar/admin/login";
+
 /** Staff land on their today and tomorrow at "/"; the schedule and their attendance are read-only for them. */
 export const STAFF_NAV: NavItem[] = [
     { href: "/", label: "home", icon: House },
