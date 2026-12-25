@@ -4,13 +4,13 @@ import { words } from "./words";
 
 export const layout = {
     skipToContent: "Skip to content",
+    opensInNewTab: "(opens in a new tab)",
     sections: "Sections",
     openMenu: "Open menu",
     closeMenu: "Close menu",
     account: (who: string) => `Account: ${isolate(who)}`,
     logOut: "Log out",
     back: "Back",
-    opensInNewTab: "(opens in a new tab)",
     branch: words.branch,
     branchTrigger: (name: string) => `Branch: ${isolate(name)}. Change branch`,
     onlyThisBranch: "Only this branch",

@@ -5,13 +5,13 @@ import { words } from "./words";
 
 export const layout: typeof enLayout = {
     skipToContent: "انتقل إلى المحتوى",
+    opensInNewTab: "(يفتح في علامة تبويب جديدة)",
     sections: "الأقسام",
     openMenu: "فتح القائمة",
     closeMenu: "إغلاق القائمة",
     account: (who) => `الحساب: ${isolate(who)}`,
     logOut: "تسجيل الخروج",
     back: "رجوع",
-    opensInNewTab: "(يفتح في علامة تبويب جديدة)",
     branch: words.branch,
     branchTrigger: (name) => `الفرع: ${isolate(name)}. تغيير الفرع`,
     onlyThisBranch: "هذا الفرع فقط",
