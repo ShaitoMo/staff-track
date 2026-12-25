@@ -1,13 +1,17 @@
 import { logger } from '@/lib/logger';
+import { machineTimeToUtc } from '@/lib/machine-time';
 import { AuditNameIds, AuditNameKind, AuditNames, AuditRepository } from '@/repository/audit-repository';
 import {
     AUDIT_FIELDS,
+    AUDIT_PAGE_SIZE,
     AuditActor,
     AuditChange,
     AuditDetails,
     AuditEvent,
     AuditField,
     AuditItem,
+    AuditPage,
+    AuditQuery,
     AuditSnapshot,
     AuditSubject,
     AuditValue,
@@ -44,6 +48,9 @@ const SUBJECT_FIELDS: ReadonlySet<AuditField> = new Set<AuditField>([
 
 const isAuditField = (field: string): field is AuditField => (AUDIT_FIELDS as readonly string[]).includes(field);
 const nameKindOf = (field: string): AuditNameKind | undefined => (isAuditField(field) ? NAME_KIND[field] : undefined);
+/** The instant a calendar day (or the one `daysLater`) starts in Beirut. */
+const startOfDay = (day: Date, daysLater = 0): Date =>
+    machineTimeToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate() + daysLater, 0, 0);
 const toCamelCase = (key: string): string => key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 const isEmpty = (value: AuditValue | undefined): boolean => value === undefined || value === null;
 
@@ -101,6 +108,13 @@ export class AuditService {
         } catch (error) {
             logger.error({ err: error }, 'Failed to write audit entry for a failed sign-in');
         }
+    }
+
+    static async getPage({ page, user_id: userId, action, branch_id: branchId, from, to }: AuditQuery): Promise<AuditPage> {
+        const filter = { userId, action, branchId, since: from && startOfDay(from), before: to && startOfDay(to, 1) };
+        const found = await AuditRepository.findPage(filter, (page - 1) * AUDIT_PAGE_SIZE, AUDIT_PAGE_SIZE);
+
+        return { ...found, page, limit: AUDIT_PAGE_SIZE };
     }
 
     /** Entries are kept 12 months. Returns how many went. */
