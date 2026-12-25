@@ -6,7 +6,8 @@ import { formatDay, formatWeekRange } from "@/lib/coverage-rows";
 import { machineDayOf } from "@/lib/machine-time";
 import { describeRecurrence } from "@/lib/recurrence-label";
 import { toDateOnlyString } from "@/types/date-only";
-import type { AuditAction, AuditChange, AuditDetails, AuditEntryView, AuditField, AuditItem, AuditRef, AuditSubject, AuditValue } from "@/types/audit";
+import { auditGroupOf } from "@/types/audit";
+import type { AuditAction, AuditChange, AuditDetails, AuditEntryView, AuditField, AuditGroup, AuditItem, AuditRef, AuditSubject, AuditValue } from "@/types/audit";
 
 /** One change in words. A side is null when there was none: `from` on something new, `to` on something deleted. */
 export interface AuditChangeRow {
@@ -27,6 +28,8 @@ export interface AuditRow {
     branch: string | null;
     /** The change in a few words: "Clock-in: 08:40 → 08:00", or a bulk action's totals. */
     summary: string | null;
+    /** A bulk action's totals on their own, null when there are none. */
+    totals: string | null;
     changes: AuditChangeRow[];
     /** The shifts of a saved schedule draft. */
     items: { kind: string; item: string | null; summary: string | null }[];
@@ -45,26 +48,28 @@ const ROLE_FIELDS: AuditField[] = ["roleId", "roleIds", "assignedRoleId"];
 const TIME_FIELDS: AuditField[] = ["startTime", "endTime", "defaultStart", "defaultEnd"];
 
 const NO_BRANCH_ACTIONS: AuditAction[] = ["user.create", "user.update", "user.changePassword", "user.resetPassword"];
-const NO_BRANCH_GROUPS = ["session", "role", "sectionType"];
+const NO_BRANCH_GROUPS: AuditGroup[] = ["session", "role", "sectionType"];
 
 /** Actions that never belong to one branch, so narrowing them to one would always find nothing. */
 export function hasNoBranch(action: AuditAction): boolean {
-    return NO_BRANCH_ACTIONS.includes(action) || NO_BRANCH_GROUPS.includes(action.split(".")[0]);
+    return NO_BRANCH_ACTIONS.includes(action) || NO_BRANCH_GROUPS.includes(auditGroupOf(action));
 }
 
 export function buildAuditRow(entry: AuditEntryView, t: Dictionary, locale: Locale): AuditRow {
     const wording = { t, locale };
     const { changes, items = [] } = entry.details;
     const item = describeSubject(entry.details.subject, wording);
+    const totals = describeTotals(entry.details, wording);
 
     return {
         auditId: entry.auditId,
         time: formatLatestPunch(new Date(entry.createdAt), locale),
         user: entry.userName ?? (entry.userId === null ? null : `#${entry.userId}`),
         action: t.audit.actions[entry.action],
-        item: item !== null && entry.action.startsWith("role.") ? capitalize(item) : item,
+        item: item !== null && auditGroupOf(entry.action) === "role" ? capitalize(item) : item,
         branch: localText(entry.branchName, entry.branchNameAr, locale) ?? (entry.branchId === null ? null : `#${entry.branchId}`),
-        summary: summarize(entry.details, wording),
+        summary: totals ?? summarizeChanges(changes, wording),
+        totals,
         changes: changes.map((change) => describeChange(change, wording)),
         items: items.map(({ kind, subject, changes: edits }) => ({
             kind: t.audit.kinds[kind],
@@ -161,10 +166,9 @@ function describeValue(field: AuditField, value: AuditValue, wording: Wording, s
     return isolate(value);
 }
 
-function summarize({ changes, counts, items }: AuditDetails, wording: Wording): string | null {
-    if (items) return summarizeCounts(countKinds(items), wording);
-    if (counts) return summarizeCounts(counts, wording);
-    return summarizeChanges(changes, wording);
+function describeTotals({ counts, items }: AuditDetails, wording: Wording): string | null {
+    const totals = items ? countKinds(items) : counts;
+    return totals === undefined ? null : summarizeCounts(totals, wording);
 }
 
 function countKinds(items: AuditItem[]): Record<AuditItem["kind"], number> {
@@ -179,12 +183,18 @@ function summarizeCounts(counts: Record<string, number>, { t }: Wording): string
     return (some.length > 0 ? some : known.slice(0, 1)).map(([key, count]) => t.audit.counts[key](count)).join(t.common.listSeparator) || null;
 }
 
+/** A clock time moved to another day, where the time alone could read the same on both sides. */
+function movedDay({ field, from, to }: AuditChange): boolean {
+    if ((field !== "clockIn" && field !== "clockOut") || typeof from !== "string" || typeof to !== "string") return false;
+    return machineDayOf(new Date(from)).getTime() !== machineDayOf(new Date(to)).getTime();
+}
+
 /** An edit's changes. Something new or deleted has none to compare: its item says what it was. */
 function summarizeChanges(changes: AuditChange[], wording: Wording): string | null {
     const { t } = wording;
     const edits = changes.filter(({ from, to }) => from !== undefined && to !== undefined);
     const shown = edits.slice(0, CHANGES_IN_SUMMARY).map((change) => {
-        const { label, from, to } = describeChange(change, wording, true);
+        const { label, from, to } = describeChange(change, wording, !movedDay(change));
         return `${label}: ${from} ${t.audit.arrow} ${to}`;
     });
     const hidden = edits.length - shown.length;

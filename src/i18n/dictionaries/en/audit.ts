@@ -1,15 +1,14 @@
 import { isolate, plural } from "@/i18n/locales";
-import type { AuditAction, AuditField, AuditItem } from "@/types/audit";
+import type { AuditAction, AuditField, AuditGroup, AuditItem } from "@/types/audit";
 import { common } from "./common";
+import { branches, periods, schedulingRules } from "./setup";
+import { tasks } from "./tasks";
 import { words } from "./words";
 
 const photos = (n: number) => plural("en", n, { one: "# photo", other: "# photos" });
 
-/** The part of an action before the dot. */
-export type AuditGroup = AuditAction extends `${infer Group}.${string}` ? Group : never;
-
 export const audit = {
-    title: "Audit",
+    title: words.audit,
     noAccess: "Only the owner can see the audit log.",
     intro: "What each person did in StaffTrack, newest first. Entries are kept for 12 months.",
     caption: "Audit log",
@@ -29,7 +28,7 @@ export const audit = {
     clearFilters: "Clear filters",
     entries: (n: number) => plural("en", n, { one: "# entry", other: "# entries" }),
     onlyBranch: (branch: string) =>
-        `Showing ${isolate(branch)} only. Sign-ins, roles, section types and user accounts belong to no branch, so choose "${common.allBranches}" in the top bar to see them.`,
+        `Showing ${isolate(branch)} only. Sign-ins, roles, section types, user accounts and periods used by all branches belong to no branch, so choose "${common.allBranches}" in the top bar to see them.`,
     allBranchesShown: "This action belongs to no branch, so entries from everywhere are shown.",
     noneYet: "Nothing recorded yet",
     noneYetDescription: "Changes and sign-ins will show up here as they happen.",
@@ -134,19 +133,19 @@ export const audit = {
         nameAr: common.inArabic("Name"),
         title: common.inEnglish(words.title),
         titleAr: common.inArabic(words.title),
-        description: common.inEnglish("Description"),
-        descriptionAr: common.inArabic("Description"),
+        description: common.inEnglish(tasks.description),
+        descriptionAr: common.inArabic(tasks.description),
         phone: words.phone,
-        location: "Location",
+        location: branches.location,
         fileName: "File",
         userId: words.person,
         roleId: words.role,
         roleIds: words.roles,
         branchId: words.branch,
         registerId: words.register,
-        periodId: "Period",
+        periodId: periods.period,
         periodIds: words.periods,
-        assignedTo: "Assigned to",
+        assignedTo: tasks.assignedTo,
         assignedRoleId: "Assigned to role",
         branchSectionId: "Guide section",
         sectionTypeId: "Section type",
@@ -160,18 +159,18 @@ export const audit = {
         endTime: "End",
         clockIn: "Clock-in",
         clockOut: "Clock-out",
-        defaultStart: "Starts",
-        defaultEnd: "Ends",
+        defaultStart: periods.starts,
+        defaultEnd: periods.ends,
         origin: "Origin",
-        recurrence: "Repeats",
+        recurrence: tasks.repeats,
         machineEmployeeId: "Machine employee ID",
         requiredCount: "People needed",
-        sortOrder: "Order",
-        displayOrder: "Order",
+        sortOrder: periods.order,
+        displayOrder: periods.order,
         version: "Photo version",
         active: words.status,
         isActive: words.status,
-        keepApart: "Keep apart",
-        periodLimits: "Only these periods",
+        keepApart: schedulingRules.keepApart,
+        periodLimits: schedulingRules.onlyPeriods,
     } satisfies Record<AuditField, string>,
 };

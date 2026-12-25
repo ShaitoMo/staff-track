@@ -22,6 +22,11 @@ export const AUDIT_ACTIONS = [
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
+/** What was acted on: the part of an action before the dot. */
+export type AuditGroup = AuditAction extends `${infer Group}.${string}` ? Group : never;
+
+export const auditGroupOf = (action: AuditAction): AuditGroup => action.split('.')[0] as AuditGroup;
+
 /**
  * The only fields an entry may carry, in camelCase whatever the source view uses. An allowlist, so a
  * password hash or storage key can't reach the log because a view happened to include it.
@@ -98,9 +103,10 @@ export const AUDIT_PAGE_SIZE = 50;
 
 /** Every filter is optional and they combine with AND. `from`/`to` are Beirut calendar days, both counted whole. */
 export const AuditQuerySchema = z.object({
-    user_id: z.coerce.number().int().positive().optional(),
+    /** Who did it; for failed sign-ins, whose number was tried. */
+    userId: z.coerce.number().int().positive().optional(),
     action: z.enum(AUDIT_ACTIONS).optional(),
-    branch_id: z.coerce.number().int().positive().optional(),
+    branchId: z.coerce.number().int().positive().optional(),
     from: DateOnlySchema.optional(),
     to: DateOnlySchema.optional(),
     page: z.coerce.number().int().min(1).default(1),

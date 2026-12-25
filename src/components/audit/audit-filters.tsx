@@ -6,11 +6,10 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/i18n/client";
-import type { AuditGroup } from "@/i18n/dictionaries/en/audit";
 import { CHOSEN } from "@/lib/selection";
 import { TOUCH_HEIGHT } from "@/lib/touch";
 import { cn } from "@/lib/utils";
-import { AUDIT_ACTIONS, type AuditAction } from "@/types/audit";
+import { AUDIT_ACTIONS, auditGroupOf, type AuditAction } from "@/types/audit";
 
 /** The page's address params, as chosen; one left out isn't filtered on. */
 export interface AuditFilterValues {
@@ -22,13 +21,15 @@ export interface AuditFilterValues {
 
 const FAILED_SIGN_INS: AuditAction = "session.signInFailed";
 
-const groupOf = (action: AuditAction) => action.split(".")[0] as AuditGroup;
-const GROUPS = [...new Set(AUDIT_ACTIONS.map(groupOf))].map((group) => ({ group, actions: AUDIT_ACTIONS.filter((action) => groupOf(action) === group) }));
+const GROUPS = [...new Set(AUDIT_ACTIONS.map(auditGroupOf))].map((group) => ({ group, actions: AUDIT_ACTIONS.filter((action) => auditGroupOf(action) === group) }));
 
 /** A plain GET form: Show reloads /audit with new search params. The branch is the top bar's, like on every page. */
 export function AuditFilters({ values, users }: { values: AuditFilterValues; users: { userId: number; name: string }[] }) {
     const t = useT();
     const showsFailed = values.action === FAILED_SIGN_INS;
+    // switches the action only: a chosen person or dates still apply
+    const failedValues = Object.entries({ ...values, action: showsFailed ? undefined : FAILED_SIGN_INS });
+    const failedQuery = new URLSearchParams(failedValues.filter((entry): entry is [string, string] => entry[1] !== undefined)).toString();
     const isFiltered = Object.values(values).some((value) => value !== undefined);
 
     return (
@@ -80,7 +81,7 @@ export function AuditFilters({ values, users }: { values: AuditFilterValues; use
             </Field>
             <Button type="submit" variant="outline" className={TOUCH_HEIGHT}>{t.audit.show}</Button>
             <Link
-                href={showsFailed ? "/audit" : `/audit?action=${FAILED_SIGN_INS}`}
+                href={failedQuery === "" ? "/audit" : `/audit?${failedQuery}`}
                 aria-current={showsFailed ? "true" : undefined}
                 className={cn(buttonVariants({ variant: "outline" }), TOUCH_HEIGHT, showsFailed && CHOSEN)}
             >

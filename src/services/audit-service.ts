@@ -110,7 +110,8 @@ export class AuditService {
         }
     }
 
-    static async getPage({ page, user_id: userId, action, branch_id: branchId, from, to }: AuditQuery): Promise<AuditPage> {
+    /** One page of the log, newest first. */
+    static async getPage({ page, userId, action, branchId, from, to }: AuditQuery): Promise<AuditPage> {
         const filter = { userId, action, branchId, since: from && startOfDay(from), before: to && startOfDay(to, 1) };
         const found = await AuditRepository.findPage(filter, (page - 1) * AUDIT_PAGE_SIZE, AUDIT_PAGE_SIZE);
 

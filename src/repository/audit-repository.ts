@@ -60,8 +60,12 @@ export class AuditRepository {
 
     /** Newest first (id breaks ties, so pages don't overlap), and how many match in all. */
     static async findPage(filter: AuditFilter, skip: number, take: number): Promise<{ items: AuditEntryView[]; total: number }> {
-        const { since, before, ...where } = filter;
-        const matching: Prisma.AuditEntryWhereInput = { ...where, createdAt: { gte: since, lt: before } };
+        const { userId, action, branchId, since, before } = filter;
+        // nobody is signed in when a sign-in fails: the entry only says whose number it was
+        const byPerson: Prisma.AuditEntryWhereInput = action === 'session.signInFailed' && userId !== undefined
+            ? { details: { path: ['subject', 'userId', 'id'], equals: userId } }
+            : { userId };
+        const matching: Prisma.AuditEntryWhereInput = { ...byPerson, action, branchId, createdAt: { gte: since, lt: before } };
         const [rows, total] = await db.$transaction([
             db.auditEntry.findMany({ where: matching, orderBy: [{ createdAt: 'desc' }, { auditId: 'desc' }], skip, take }),
             db.auditEntry.count({ where: matching }),

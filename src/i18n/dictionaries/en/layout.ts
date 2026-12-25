@@ -52,7 +52,7 @@ export const nav = {
     coverage: words.coverage,
     schedulingRules: "Scheduling rules",
     sectionTypes: words.sectionTypes,
-    audit: "Audit",
+    audit: words.audit,
     home: "Home",
     myTasks: "My tasks",
     guide: "Guide",

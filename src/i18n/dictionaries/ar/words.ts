@@ -33,6 +33,7 @@ export const words: typeof en = {
     attendance: "الحضور",
     shelfGuide: "دليل الرفوف",
     sectionTypes: "أنواع الأقسام",
+    audit: "سجل التدقيق",
 
     selectBranch: "اختر فرعًا",
     selectPerson: "اختر شخصًا",

@@ -36,6 +36,7 @@ export const words = {
     attendance: "Attendance",
     shelfGuide: "Shelf guide",
     sectionTypes: "Section types",
+    audit: "Audit",
 
     selectBranch: "Select a branch",
     selectPerson: "Select a person",

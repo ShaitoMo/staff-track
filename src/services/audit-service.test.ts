@@ -250,7 +250,7 @@ describe('AuditService.getPage', () => {
     });
 
     it('narrows by who, what and where', async () => {
-        await AuditService.getPage({ page: 1, user_id: 7, action: 'shift.delete', branch_id: 2 });
+        await AuditService.getPage({ page: 1, userId: 7, action: 'shift.delete', branchId: 2 });
 
         expect(findPage).toHaveBeenCalledWith({ userId: 7, action: 'shift.delete', branchId: 2 }, 0, 50);
     });

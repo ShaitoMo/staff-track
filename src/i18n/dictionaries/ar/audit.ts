@@ -1,12 +1,14 @@
 import { isolate, plural } from "@/i18n/locales";
 import type { audit as en } from "../en/audit";
 import { common } from "./common";
+import { branches, periods, schedulingRules } from "./setup";
+import { tasks } from "./tasks";
 import { words } from "./words";
 
 const photos = (n: number) => plural("ar", n, { zero: "لا صور", one: "صورة واحدة", two: "صورتان", few: "# صور", other: "# صورة" });
 
 export const audit: typeof en = {
-    title: "سجل التدقيق",
+    title: words.audit,
     noAccess: "سجل التدقيق متاح للمالك فقط.",
     intro: "ما قام به كل شخص في StaffTrack، الأحدث أولًا. تُحفظ السجلات لمدة 12 شهرًا.",
     caption: "سجل التدقيق",
@@ -26,7 +28,7 @@ export const audit: typeof en = {
     clearFilters: "مسح التصفية",
     entries: (n) => plural("ar", n, { zero: "لا سجلات", one: "سجل واحد", two: "سجلان", few: "# سجلات", other: "# سجلًا" }),
     onlyBranch: (branch) =>
-        `يُعرض ${isolate(branch)} فقط. عمليات الدخول والأدوار وأنواع الأقسام وحسابات المستخدمين لا تتبع فرعًا، فاختر «${common.allBranches}» من الشريط العلوي لرؤيتها.`,
+        `يُعرض ${isolate(branch)} فقط. عمليات الدخول والأدوار وأنواع الأقسام وحسابات المستخدمين والفترات المشتركة بين كل الفروع لا تتبع فرعًا، فاختر «${common.allBranches}» من الشريط العلوي لرؤيتها.`,
     allBranchesShown: "هذا الإجراء لا يتبع فرعًا، لذلك تُعرض كل السجلات.",
     noneYet: "لا سجلات بعد",
     noneYetDescription: "ستظهر التغييرات وعمليات الدخول هنا عند حدوثها.",
@@ -129,19 +131,19 @@ export const audit: typeof en = {
         nameAr: common.inArabic("الاسم"),
         title: common.inEnglish(words.title),
         titleAr: common.inArabic(words.title),
-        description: common.inEnglish("الوصف"),
-        descriptionAr: common.inArabic("الوصف"),
+        description: common.inEnglish(tasks.description),
+        descriptionAr: common.inArabic(tasks.description),
         phone: words.phone,
-        location: "الموقع",
+        location: branches.location,
         fileName: "الملف",
         userId: words.person,
         roleId: words.role,
         roleIds: words.roles,
         branchId: words.branch,
         registerId: words.register,
-        periodId: "الفترة",
+        periodId: periods.period,
         periodIds: words.periods,
-        assignedTo: "مسندة إلى",
+        assignedTo: tasks.assignedTo,
         assignedRoleId: "مسندة إلى دور",
         branchSectionId: "قسم الدليل",
         sectionTypeId: "نوع القسم",
@@ -155,18 +157,18 @@ export const audit: typeof en = {
         endTime: "النهاية",
         clockIn: "الدخول",
         clockOut: "الخروج",
-        defaultStart: "البداية",
-        defaultEnd: "النهاية",
+        defaultStart: periods.starts,
+        defaultEnd: periods.ends,
         origin: "المصدر",
         recurrence: "التكرار",
         machineEmployeeId: "رقم الموظف في جهاز البصمة",
         requiredCount: "العدد المطلوب",
-        sortOrder: "الترتيب",
-        displayOrder: "الترتيب",
+        sortOrder: periods.order,
+        displayOrder: periods.order,
         version: "نسخة الصورة",
         active: words.status,
         isActive: words.status,
-        keepApart: "الفصل بين شخصين",
-        periodLimits: "هذه الفترات فقط",
+        keepApart: schedulingRules.keepApart,
+        periodLimits: schedulingRules.onlyPeriods,
     },
 };

@@ -42,19 +42,19 @@ describe('GET /api/audit', () => {
     })
 
     it('passes every filter on', async () => {
-        await read('?user_id=7&action=shift.delete&branch_id=2&from=2026-12-01&to=2026-12-05&page=3')
+        await read('?userId=7&action=shift.delete&branchId=2&from=2026-12-01&to=2026-12-05&page=3')
 
         expect(AuditService.getPage).toHaveBeenCalledWith({
-            user_id: 7,
+            userId: 7,
             action: 'shift.delete',
-            branch_id: 2,
+            branchId: 2,
             from: new Date('2026-12-01T00:00:00.000Z'),
             to: new Date('2026-12-05T00:00:00.000Z'),
             page: 3,
         })
     })
 
-    it.each(['action=shift.explode', 'from=2026-02-31', 'to=yesterday', 'user_id=abc', 'page=0'])('refuses %s', async (query) => {
+    it.each(['action=shift.explode', 'from=2026-02-31', 'to=yesterday', 'userId=abc', 'page=0'])('refuses %s', async (query) => {
         expect((await read(`?${query}`)).status).toBe(400)
         expect(AuditService.getPage).not.toHaveBeenCalled()
     })

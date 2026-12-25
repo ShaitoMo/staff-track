@@ -25,7 +25,7 @@ export async function AuditTable({ rows }: { rows: AuditRow[] }) {
                 <TableBody>
                     {rows.map((row) => (
                         <TableRow key={row.auditId}>
-                            <TableCell className="tabular-nums text-muted-foreground">{row.time}</TableCell>
+                            <TableCell className="font-mono text-muted-foreground">{row.time}</TableCell>
                             <TableCell>
                                 {row.user !== null ? <bdi>{row.user}</bdi> : <span className="text-muted-foreground">{t.audit.nobody}</span>}
                             </TableCell>

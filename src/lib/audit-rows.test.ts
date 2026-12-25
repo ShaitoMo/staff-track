@@ -104,6 +104,26 @@ describe("buildAuditRow", () => {
         expect(summary({ created: 0, skipped: 0 })).toBe("0 added");
     });
 
+    it("keeps the totals of an edit that touched other things too", () => {
+        const deactivated = row({
+            action: "section.deactivate",
+            details: { subject: {}, changes: [{ field: "isActive", from: true, to: false }], counts: { folders: 4, images: 12 } },
+        });
+
+        expect(deactivated.totals).toBe("4 folders, 12 photos");
+        expect(deactivated.changes).toHaveLength(1);
+        expect(row({ details: { subject: {}, changes: [{ field: "isActive", from: true, to: false }] } }).totals).toBeNull();
+    });
+
+    it("adds the day when a clock time moved to another one", () => {
+        const { summary } = row({
+            action: "attendance.update",
+            details: { subject: {}, changes: [{ field: "clockIn", from: "2026-12-28T06:00:00.000Z", to: "2026-12-27T06:00:00.000Z" }] },
+        });
+
+        expect(summary).toBe("Clock-in: Mon 28 Dec, 08:00 → Sun 27 Dec, 08:00");
+    });
+
     it("shows a failed sign-in's number, and whose it is", () => {
         const failed = (subject: object) =>
             row({ action: "session.signInFailed", userId: null, userName: null, branchId: null, branchName: null, branchNameAr: null, details: { subject, changes: [] } });

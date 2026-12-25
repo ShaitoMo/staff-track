@@ -6,7 +6,7 @@ import { forbiddenResponse, requireAuthenticated } from '@/lib/route-utils'
 import { AuditService } from '@/services/audit-service'
 import { AuditQuerySchema } from '@/types/audit'
 
-/** GET /api/audit?user_id=&action=&branch_id=&from=&to=&page= — the audit log, newest first, 50 a page. Owner only. */
+/** GET /api/audit?userId=&action=&branchId=&from=&to=&page= — the audit log, newest first, 50 a page. Owner only. */
 export async function GET(req: NextRequest) {
     const user = requireAuthenticated(req)
 

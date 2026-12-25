@@ -50,7 +50,7 @@ export const nav: typeof enNav = {
     coverage: words.coverage,
     schedulingRules: "قواعد الجدولة",
     sectionTypes: words.sectionTypes,
-    audit: "سجل التدقيق",
+    audit: words.audit,
     home: "الرئيسية",
     myTasks: "مهامي",
     guide: "الدليل",

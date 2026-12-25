@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
 function readFilters({ user, action, from, to, page }: SearchParams): { values: AuditFilterValues; page: number } {
     const { shape } = AuditQuerySchema;
     const values = {
-        user: shape.user_id.safeParse(user).success ? user : undefined,
+        user: shape.userId.safeParse(user).success ? user : undefined,
         action: shape.action.safeParse(action).data,
         from: shape.from.safeParse(from).success ? from : undefined,
         to: shape.to.safeParse(to).success ? to : undefined,
@@ -57,9 +57,9 @@ export default async function AuditLogPage({ searchParams }: { searchParams: Pro
     const branchId = ignoresBranch ? undefined : selected?.branchId;
 
     const log = await fetchApi<AuditPage>(`/api/audit?${new URLSearchParams(toQuery({
-        user_id: values.user,
+        userId: values.user,
         action: values.action,
-        branch_id: branchId,
+        branchId,
         from: values.from,
         to: values.to,
         page,

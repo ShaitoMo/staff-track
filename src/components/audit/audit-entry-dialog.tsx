@@ -42,7 +42,7 @@ export function AuditEntryDialog({ row }: { row: AuditRow }) {
                     {row.item !== null ? <Fact label={t.audit.item}>{row.item}</Fact> : null}
                     {row.branch !== null ? <Fact label={t.audit.branch}><bdi>{row.branch}</bdi></Fact> : null}
                     {row.ip !== null ? <Fact label={t.audit.ip}><bdi dir="ltr" className="font-mono">{row.ip}</bdi></Fact> : null}
-                    {row.changes.length === 0 && row.summary !== null ? <Fact label={t.audit.details}>{row.summary}</Fact> : null}
+                    {row.totals !== null ? <Fact label={t.audit.details}>{row.totals}</Fact> : null}
                 </dl>
                 {row.changes.length > 0 ? (
                     <section className="flex flex-col gap-2 border-t border-border pt-3">
