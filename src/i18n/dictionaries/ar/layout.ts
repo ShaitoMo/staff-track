@@ -10,6 +10,7 @@ export const layout: typeof enLayout = {
     closeMenu: "إغلاق القائمة",
     account: (who) => `الحساب: ${isolate(who)}`,
     logOut: "تسجيل الخروج",
+    back: "رجوع",
     branch: words.branch,
     branchTrigger: (name) => `الفرع: ${isolate(name)}. تغيير الفرع`,
     onlyThisBranch: "هذا الفرع فقط",

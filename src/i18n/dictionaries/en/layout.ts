@@ -9,6 +9,7 @@ export const layout = {
     closeMenu: "Close menu",
     account: (who: string) => `Account: ${isolate(who)}`,
     logOut: "Log out",
+    back: "Back",
     branch: words.branch,
     branchTrigger: (name: string) => `Branch: ${isolate(name)}. Change branch`,
     onlyThisBranch: "Only this branch",

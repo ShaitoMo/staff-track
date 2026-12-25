@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountMenu } from "@/components/layout/account-menu";
+import { BackButton } from "@/components/layout/back-button";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { OfflineBanner } from "@/components/layout/offline-banner";
@@ -109,7 +110,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 <div className="flex min-w-0 flex-1 flex-col">
                     {/* in the page column, so it sticks under the top bar without covering the left bar */}
                     <OfflineBanner />
-                    <main id="main" tabIndex={-1} className={cn("min-w-0 flex-1 px-4 py-6 lg:px-6 print:p-0", !canManage && "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6")}>{children}</main>
+                    <main id="main" tabIndex={-1} className={cn("min-w-0 flex-1 px-4 py-6 lg:px-6 print:p-0", !canManage && "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6")}>
+                        <Suspense>
+                            <BackButton followsSwitcher={canManage} />
+                        </Suspense>
+                        {children}
+                    </main>
                 </div>
             </div>
             {canManage ? null : <StaffTabBar />}
