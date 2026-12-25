@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils'
 import { ShiftService } from '@/services/shift-service'
 import { CreateShiftSchema, ShiftFiltersSchema } from '@/types/shift'
@@ -91,6 +92,7 @@ export async function POST(req: NextRequest) {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, validationResult.data.branch_id)
         const shift = await ShiftService.createShift({ ...validationResult.data, created_by: user.userId });
+        await recordAudit(req, user.userId, { action: 'shift.create', entityId: shift.shift_id, after: shift })
         return NextResponse.json(shift, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

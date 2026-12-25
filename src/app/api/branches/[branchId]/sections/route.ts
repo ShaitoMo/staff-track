@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse, queryFlag } from '@/lib/guide-errors'
 import { canEditGuide, requireGuideAccess } from '@/lib/rbac'
@@ -59,6 +60,7 @@ export async function POST(
     try {
         requireGuideAccess(user, { branchId, visibleToStaff: true }, BranchNotFoundError, 'edit')
         const section = await BranchSectionService.createSection(branchId, parsed.data);
+        await recordAudit(req, user.userId, { action: 'section.create', entityId: section.branchSectionId, after: section })
         return NextResponse.json(section, { status: 201 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to create section');

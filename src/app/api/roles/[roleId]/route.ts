@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { RoleService } from '@/services/role-service'
 import { UpdateRoleSchema } from '@/types/role'
+import { recordAudit } from '@/lib/audit'
 import { OWNER_ROLE, requireRole } from '@/lib/rbac'
 import { RoleNotFoundError } from '@/exceptions/role-not-found-error'
 import { forbiddenResponse, parseJsonBody, parseNumericId, requireAuthenticated } from '@/lib/route-utils'
@@ -32,7 +33,9 @@ export async function PATCH(
 
     try {
         requireRole(user, [OWNER_ROLE])
+        const before = await RoleService.getRoleById(roleId)
         const role = await RoleService.updateRole(roleId, parsed.data)
+        await recordAudit(req, user.userId, { action: 'role.update', entityId: roleId, before, after: role })
         return NextResponse.json(role, { status: 200 })
     } catch (error) {
         const forbidden = forbiddenResponse(error)

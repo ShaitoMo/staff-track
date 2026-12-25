@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse, queryFolderId } from '@/lib/guide-errors'
 import { canEditGuide, requireGuideAccess } from '@/lib/rbac'
@@ -63,6 +64,7 @@ export async function POST(
         const section = await BranchSectionService.getSection(branchSectionId);
         requireGuideAccess(user, { branchId: section.branchId, visibleToStaff: section.isActive }, BranchSectionNotFoundError, 'edit')
         const image = await GuideImageService.createImage(section, parsed.data, user.userId);
+        await recordAudit(req, user.userId, { action: 'guidePhoto.create', entityId: image.view.imageId, branchId: section.branchId, after: image.view })
         return NextResponse.json(image.view, { status: 201 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to add photo');

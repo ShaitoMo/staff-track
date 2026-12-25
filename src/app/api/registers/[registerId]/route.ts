@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { RegisterService } from '@/services/register-service'
 import { UpdateRegisterSchema } from '@/types/register'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { RegisterNotFoundError } from '@/exceptions/register-not-found-error'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody, parseNumericId } from '@/lib/route-utils'
@@ -76,6 +77,7 @@ export async function PATCH(
         requireBranchAccess(user, existing.branchId)
 
         const register = await RegisterService.updateRegister(registerId, parsed.data);
+        await recordAudit(req, user.userId, { action: 'register.update', entityId: registerId, before: existing, after: register })
         return NextResponse.json(register, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

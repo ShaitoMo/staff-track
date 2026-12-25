@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
 import { ScheduleRuleService } from '@/services/schedule-rule-service'
 import { SaveScheduleRulesSchema, ScheduleRulesQuerySchema } from '@/types/schedule-builder'
@@ -60,7 +61,9 @@ export async function PUT(req: NextRequest) {
     try {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, parsed.data.branchId)
+        const before = await ScheduleRuleService.getRules(parsed.data.branchId)
         const rules = await ScheduleRuleService.replaceRules(parsed.data)
+        await recordAudit(req, user.userId, { action: 'schedule.updateRules', branchId: parsed.data.branchId, before, after: rules })
         return NextResponse.json(rules, { status: 200 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

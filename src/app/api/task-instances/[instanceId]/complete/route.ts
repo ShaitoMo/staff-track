@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { TaskInstanceService } from '@/services/task-instance-service'
 import { InvalidPhotoError } from '@/lib/storage'
@@ -44,6 +45,13 @@ export async function PATCH(
             completedBy: user.userId,
             photoKey: data.photo_key,
         });
+
+        await recordAudit(req, user.userId, {
+            action: 'task.complete',
+            entityId: instance.instance_id,
+            branchId: instance.task.branch_id,
+            subject: { title: instance.task.title, title_ar: instance.task.title_ar, due_date: instance.due_date },
+        })
 
         return NextResponse.json(instance, { status: 200 })
     } catch (error) {

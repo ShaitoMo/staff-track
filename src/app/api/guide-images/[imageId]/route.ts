@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse } from '@/lib/guide-errors'
 import { requireGuideAccess } from '@/lib/rbac'
@@ -34,6 +35,13 @@ export async function PATCH(
         const existing = await GuideImageService.getImage(imageId);
         requireGuideAccess(user, existing, GuideImageNotFoundError, 'edit')
         const image = await GuideImageService.updateImage(existing, parsed.data);
+        await recordAudit(req, user.userId, {
+            action: 'guidePhoto.update',
+            entityId: imageId,
+            branchId: existing.branchId,
+            before: existing.view,
+            after: image.view,
+        })
         return NextResponse.json(image.view, { status: 200 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to update photo');
@@ -58,8 +66,10 @@ export async function DELETE(
     }
 
     try {
-        requireGuideAccess(user, await GuideImageService.getImage(imageId), GuideImageNotFoundError, 'edit')
+        const existing = await GuideImageService.getImage(imageId);
+        requireGuideAccess(user, existing, GuideImageNotFoundError, 'edit')
         await GuideImageService.deleteImage(imageId);
+        await recordAudit(req, user.userId, { action: 'guidePhoto.delete', entityId: imageId, branchId: existing.branchId, before: existing.view })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to delete photo');

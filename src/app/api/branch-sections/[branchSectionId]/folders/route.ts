@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse, queryFlag, queryFolderId } from '@/lib/guide-errors'
 import { canEditGuide, requireGuideAccess } from '@/lib/rbac'
@@ -74,6 +75,7 @@ export async function POST(
         const section = await BranchSectionService.getSection(branchSectionId);
         requireGuideAccess(user, { branchId: section.branchId, visibleToStaff: section.isActive }, BranchSectionNotFoundError, 'edit')
         const folder = await GuideFolderService.createFolder(section, parsed.data);
+        await recordAudit(req, user.userId, { action: 'folder.create', entityId: folder.folderId, branchId: section.branchId, after: folder })
         return NextResponse.json(folder, { status: 201 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to create folder');

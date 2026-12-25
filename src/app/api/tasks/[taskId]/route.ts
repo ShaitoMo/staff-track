@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils'
 import { TaskService } from '@/services/task-service'
 import { UpdateTaskSchema } from '@/types/task'
@@ -101,6 +102,7 @@ export async function PATCH(
 
         requireBranchAccess(user, existing.branch_id)
         const task = await TaskService.updateTask(taskId, validationResult.data);
+        await recordAudit(req, user.userId, { action: 'task.update', entityId: taskId, before: existing, after: task })
         return NextResponse.json(task, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

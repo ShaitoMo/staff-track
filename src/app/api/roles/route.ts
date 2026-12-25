@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { RoleService } from '@/services/role-service'
 import { CreateRoleSchema } from '@/types/role'
+import { recordAudit } from '@/lib/audit'
 import { OWNER_ROLE, requireRole } from '@/lib/rbac'
 import { DuplicateRoleNameError } from '@/exceptions/duplicate-role-name-error'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils'
@@ -40,6 +41,7 @@ export async function POST(req: NextRequest) {
     try {
         requireRole(user, [OWNER_ROLE])
         const role = await RoleService.createRole(validationResult.data);
+        await recordAudit(req, user.userId, { action: 'role.create', entityId: role.roleId, after: role })
         return NextResponse.json(role, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

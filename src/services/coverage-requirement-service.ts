@@ -1,4 +1,4 @@
-import { CoverageRequirementRepository } from '@/repository/coverage-requirement-repository'
+import { CoverageRequirementRecord, CoverageRequirementRepository } from '@/repository/coverage-requirement-repository'
 import { ShiftPeriodRepository } from '@/repository/shift-period-repository'
 import { BranchRepository } from '@/repository/branch-repository'
 import { RoleRepository } from '@/repository/role-repository'
@@ -28,8 +28,8 @@ export class CoverageRequirementService {
         return CoverageRequirementRepository.createRequirement(data)
     }
 
-    /** Minimal read — used by route guards to resolve a requirement's branch before an edit. */
-    static async getRequirementById(requirementId: number): Promise<{ branchId: number } | null> {
+    /** What a route needs before an edit: the branch to check access to, and the values the audit log compares. */
+    static async getRequirementById(requirementId: number): Promise<CoverageRequirementRecord | null> {
         return CoverageRequirementRepository.getRequirementById(requirementId)
     }
 

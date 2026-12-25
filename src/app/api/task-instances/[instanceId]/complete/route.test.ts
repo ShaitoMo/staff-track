@@ -4,6 +4,7 @@ import { AccessTokenPayload } from '@/types/auth'
 // auth.ts pulls in `jose` (ESM-only); the service, storage and logger would reach for Prisma, S3 and pino.
 jest.mock('@/lib/auth', () => ({ getCurrentUser: jest.fn() }))
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }))
+jest.mock('@/lib/audit', () => ({ recordAudit: jest.fn() }))
 jest.mock('@/lib/storage', () => ({ InvalidPhotoError: class InvalidPhotoError extends Error {} }))
 jest.mock('@/services/task-instance-service', () => ({
     TaskInstanceService: { completeInstance: jest.fn(), getTaskInstanceById: jest.fn() },

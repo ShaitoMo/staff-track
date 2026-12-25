@@ -7,6 +7,8 @@ import { DuplicateCoverageRequirementError } from '@/exceptions/duplicate-covera
 
 type RequirementWithRelations = CoverageRequirementRow & { role: RoleRow; period: ShiftPeriodRow }
 
+export type CoverageRequirementRecord = Pick<CoverageRequirementRow, 'branchId' | 'roleId' | 'periodId' | 'requiredCount'>
+
 export class CoverageRequirementRepository {
     /**
      * For a branch's roles × periods grid: role and period expanded, ordered for a stable render.
@@ -47,11 +49,11 @@ export class CoverageRequirementRepository {
         }
     }
 
-    /** Minimal read — used by route guards to resolve a requirement's branch before an edit. */
-    static async getRequirementById(requirementId: number): Promise<{ branchId: number } | null> {
+    /** The row's own columns: a route guard needs its branch before an edit, the audit log the rest. */
+    static async getRequirementById(requirementId: number): Promise<CoverageRequirementRecord | null> {
         return db.coverageRequirement.findUnique({
             where: { requirementId },
-            select: { branchId: true },
+            select: { branchId: true, roleId: true, periodId: true, requiredCount: true },
         })
     }
 

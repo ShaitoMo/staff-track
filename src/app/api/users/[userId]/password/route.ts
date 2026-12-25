@@ -4,6 +4,7 @@ import { UserBranchService } from '@/services/user-branch-service'
 import { AuthService } from '@/services/auth-service'
 import { UpdatePasswordSchema } from '@/types/user'
 import { AccessTokenPayload } from '@/types/auth'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireAnyBranchAccess, requireRole } from '@/lib/rbac'
 import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, accessCookieOptions, refreshCookieOptions } from '@/lib/auth'
 import { clearLoginAttempts, isLoginLocked, recordFailedLogin } from '@/lib/login-rate-limit'
@@ -53,12 +54,13 @@ export async function PUT(
 
     try {
         if (user.userId === userId) {
-            return await changeOwnPassword(userId, currentPassword, password)
+            return await changeOwnPassword(req, userId, currentPassword, password)
         }
 
         await requireCanReset(user, userId)
         await UserService.resetPassword(userId, password);
         await liftLockout(userId)
+        await recordAudit(req, user.userId, { action: 'user.resetPassword', entityId: userId, subject: { userId } })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);
@@ -93,7 +95,7 @@ async function liftLockout(userId: number): Promise<void> {
  * The attempt is counted before the (slow) password check and cleared on success: counting only after a failure let
  * requests sent all at once pass the lock check together.
  */
-async function changeOwnPassword(userId: number, currentPassword: string | undefined, password: string): Promise<NextResponse> {
+async function changeOwnPassword(req: NextRequest, userId: number, currentPassword: string | undefined, password: string): Promise<NextResponse> {
     if (currentPassword === undefined) {
         return errorResponse(400, 'VALIDATION_FAILED', 'Current password is required', { fields: [{ path: 'currentPassword', code: 'REQUIRED' }] })
     }
@@ -126,6 +128,7 @@ async function changeOwnPassword(userId: number, currentPassword: string | undef
     }
 
     clearLoginAttempts(self.phone)
+    await recordAudit(req, userId, { action: 'user.changePassword', entityId: userId, subject: { userId } })
     const session = await AuthService.startSession(userId)
 
     // deactivated between the check and now: the password changed, but they can't sign in any more

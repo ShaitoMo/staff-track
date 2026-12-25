@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse } from '@/lib/route-utils'
 import { AttendanceService } from '@/services/attendance-service';
 import { ImportAttendanceSchema } from '@/types/attendance-import';
@@ -52,6 +53,14 @@ export async function POST(req: NextRequest) {
             file,
             filters: { ...validationResult.data, imported_by: user.userId },
         });
+
+        await recordAudit(req, user.userId, {
+            action: 'attendance.import',
+            entityId: result.batch_id,
+            branchId: validationResult.data.branch_id,
+            subject: { file_name: result.file_name },
+            counts: { created: result.records_created, skipped: result.records_skipped, errors: result.errors.length },
+        })
 
         return NextResponse.json(result, { status: 201 });
     } catch (error) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { UserService } from '@/services/user-service'
 import { UserUpdateSchema } from '@/types/user'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireCallerCanReachUser, requireSelfOrRole, requireUserUpdateAllowed } from '@/lib/rbac'
 import { DuplicatePhoneError } from '@/exceptions/duplicate-phone-error'
 import { UserNotFoundError } from '@/exceptions/user-not-found-error'
@@ -92,6 +93,13 @@ export async function PATCH(
         await requireCallerCanReachUser(caller, userId)
 
         const user = await UserService.updateUser(userId, validationResult.data);
+        // roleId only mirrors the strongest of roleIds, so it would repeat a role change
+        await recordAudit(req, caller.userId, {
+            action: 'user.update',
+            entityId: userId,
+            before: { ...existing, roleId: undefined },
+            after: { ...user, roleId: undefined },
+        })
         return NextResponse.json(user, { status: 200 });
     } catch (error) {
         const forbidden = forbiddenResponse(error);

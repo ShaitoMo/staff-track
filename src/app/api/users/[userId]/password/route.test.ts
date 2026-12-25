@@ -10,6 +10,7 @@ jest.mock('@/lib/auth', () => ({
     refreshCookieOptions: { path: '/' },
 }))
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }))
+jest.mock('@/lib/audit', () => ({ recordAudit: jest.fn() }))
 jest.mock('@/services/user-service', () => ({
     UserService: { getUserById: jest.fn(), changeOwnPassword: jest.fn(), resetPassword: jest.fn() },
 }))
@@ -21,6 +22,7 @@ jest.mock('@/services/auth-service', () => ({
 }))
 
 import { getCurrentUser } from '@/lib/auth'
+import { recordAudit } from '@/lib/audit'
 import { UserService } from '@/services/user-service'
 import { UserBranchService } from '@/services/user-branch-service'
 import { AuthService } from '@/services/auth-service'
@@ -184,5 +186,33 @@ describe('PUT /api/users/:userId/password: Reset password (someone else)', () =>
 
         expect(res.status).toBe(403)
         expect(mockedReset).not.toHaveBeenCalled()
+    })
+})
+
+describe('PUT /api/users/:userId/password: audit', () => {
+    it('records a reset as done by the manager to the other person, never the password', async () => {
+        mockedGetCurrentUser.mockReturnValue(manager)
+        mockedBranches.mockResolvedValue([{ branchId: 1 }])
+
+        await call(5, { password: 'brand-new-pass' })
+
+        expect(recordAudit).toHaveBeenCalledWith(expect.anything(), 2, { action: 'user.resetPassword', entityId: 5, subject: { userId: 5 } })
+    })
+
+    it('records a change of your own', async () => {
+        mockedGetCurrentUser.mockReturnValue(staff)
+
+        await call(5, { password: 'brand-new-pass', currentPassword: 'old-pass' })
+
+        expect(recordAudit).toHaveBeenCalledWith(expect.anything(), 5, { action: 'user.changePassword', entityId: 5, subject: { userId: 5 } })
+    })
+
+    it('records nothing when the current password was wrong', async () => {
+        mockedGetCurrentUser.mockReturnValue(staff)
+        mockedChange.mockRejectedValue(new IncorrectPasswordError())
+
+        await call(5, { password: 'brand-new-pass', currentPassword: 'wrong' })
+
+        expect(recordAudit).not.toHaveBeenCalled()
     })
 })

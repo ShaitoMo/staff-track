@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, forbiddenResponse, parseJsonBody } from '@/lib/route-utils'
 import { ScheduleBuilderService } from '@/services/schedule-builder-service'
 import { ApproveScheduleSchema } from '@/types/schedule-builder'
+import { toDateOnlyString } from '@/types/date-only'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { BranchNotFoundError } from '@/exceptions/branch-not-found-error'
 import { logger } from '@/lib/logger'
@@ -28,6 +30,14 @@ export async function POST(req: NextRequest) {
         requireRole(user, [OWNER_ROLE, MANAGER_ROLE])
         requireBranchAccess(user, parsed.data.branchId)
         const result = await ScheduleBuilderService.approve({ ...parsed.data, createdBy: user.userId });
+        if (result.created > 0) {
+            await recordAudit(req, user.userId, {
+                action: 'schedule.approveAutoFill',
+                branchId: parsed.data.branchId,
+                subject: { weekStart: toDateOnlyString(parsed.data.weekStart) },
+                counts: { created: result.created, skipped: result.skipped },
+            })
+        }
         return NextResponse.json(result, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

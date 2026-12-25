@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { UserPage, UserPageQuery, UserPageQuerySchema, UserValidateSchema } from '@/types/user'
 import { UserService } from '@/services/user-service'
+import { recordAudit } from '@/lib/audit'
 import { MANAGER_ROLE, OWNER_ROLE, requireBranchAccess, requireRole } from '@/lib/rbac'
 import { DuplicatePhoneError } from '@/exceptions/duplicate-phone-error'
 import { InvalidRoleError } from '@/exceptions/invalid-role-error'
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
     try {
         requireRole(caller, [OWNER_ROLE])
         const user = await UserService.createUser(validationResult.data);
+        await recordAudit(req, caller.userId, { action: 'user.create', entityId: user.userId, after: { ...user, roleId: undefined } })
         return NextResponse.json(user, { status: 201 })
     } catch (error) {
         const forbidden = forbiddenResponse(error);

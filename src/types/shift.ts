@@ -205,6 +205,12 @@ export const SaveScheduleDraftSchema = z.object({
 export type SaveScheduleDraftInput = z.infer<typeof SaveScheduleDraftSchema>;
 export type DraftChangeInput = SaveScheduleDraftInput['changes'][number];
 
+/** What a saved draft did to one shift: `before` is null for one it added, `after` for one it removed. */
+export interface ShiftChange {
+    before: ShiftView | null;
+    after: ShiftView | null;
+}
+
 // ---------- A branch's week, readable by its staff (GET /api/branches/:branchId/schedule) ----------
 
 /** Always one 7-day window from `week_start`, so a read stays bounded whoever asks. */

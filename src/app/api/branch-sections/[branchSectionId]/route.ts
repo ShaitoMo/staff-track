@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAudit } from '@/lib/audit'
 import { requireAuthenticated, parseJsonBody, parseNumericId } from '@/lib/route-utils'
 import { guideErrorResponse } from '@/lib/guide-errors'
 import { requireGuideAccess } from '@/lib/rbac'
@@ -59,6 +60,7 @@ export async function PATCH(
         const existing = await BranchSectionService.getSection(branchSectionId);
         requireGuideAccess(user, { branchId: existing.branchId, visibleToStaff: existing.isActive }, BranchSectionNotFoundError, 'edit')
         const section = await BranchSectionService.updateSection(branchSectionId, parsed.data);
+        await recordAudit(req, user.userId, { action: 'section.update', entityId: branchSectionId, before: existing, after: section })
         return NextResponse.json(section, { status: 200 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to update section');
@@ -86,6 +88,7 @@ export async function DELETE(
         const existing = await BranchSectionService.getSection(branchSectionId);
         requireGuideAccess(user, { branchId: existing.branchId, visibleToStaff: existing.isActive }, BranchSectionNotFoundError, 'edit')
         await BranchSectionService.deactivateSection(branchSectionId);
+        await recordAudit(req, user.userId, { action: 'section.deactivate', entityId: branchSectionId, before: existing, after: { ...existing, isActive: false } })
         return new NextResponse(null, { status: 204 });
     } catch (error) {
         return guideErrorResponse(error, 'Failed to deactivate section');

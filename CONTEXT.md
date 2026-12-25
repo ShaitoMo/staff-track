@@ -91,3 +91,9 @@ _Avoid_: Occurrence, Checklist item
 **Attendance**:
 One recorded stretch of work for a User at a Branch: a clock-in and a clock-out, sourced from a CSV/Excel import, a machine feed, or manual entry. Either end can be missing — the machine logged a clock-out with no clock-in, or nobody clocked out — until a manager adds it; it is compared against the User's Shifts to judge late, left early, or no-show.
 _Avoid_: Time log, Punch
+
+### Audit
+
+**Audit Entry**:
+A record of one thing a User did: who, when, at which Branch, and what changed, with names as they were at the time. A bulk action such as copying a week is one entry. A failed sign-in is one too, though nobody is known to have done it. Never edited, and deleted after 12 months.
+_Avoid_: Log line, Activity, History

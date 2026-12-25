@@ -60,6 +60,8 @@ npm run job:top-up            # src/jobs/top-up-instances.ts — recurring task-
                                # top-up/prune; idempotent, meant to be cron'd
 npm run job:sweep-photos      # src/jobs/sweep-orphan-photos.ts — deletes R2 photos no media row
                                # points at, once a day old; idempotent, meant to be cron'd
+npm run job:prune-audit       # src/jobs/prune-audit-entries.ts — deletes audit entries older than 12 months;
+                               # idempotent, meant to be cron'd
 ```
 
 **Typecheck gotcha:** API route handlers use Next's generated `RouteContext<'/path/[param]'>` ambient
@@ -107,6 +109,14 @@ it. A Server Action or Server Component may call a service directly only if it d
 route does — read identity via `src/lib/session.ts`, run the `src/lib/rbac.ts` check, then call the
 service — and never a bare service import. Do this deliberately, not incidentally: an unchecked service
 call is a permission bypass.
+
+**Audit log (`src/lib/audit.ts`, `src/services/audit-service.ts`):** every route that changes something calls
+`recordAudit(req, userId, event)` once the change is saved, passing the row's view `before` and `after`; the
+service works out what differs, copies in the current names, and skips an edit that changed nothing. It never
+throws: an entry that can't be written is logged, and the person's action stands. A new write route needs its
+action in `AUDIT_ACTIONS` (`src/types/audit.ts`), and `audit-coverage.test.ts` fails until it records or is
+listed there as not worth an entry. Only fields in `AUDIT_FIELDS` are ever stored, so a new column worth
+logging has to be added to it. Entries are kept 12 months (`npm run job:prune-audit`).
 
 **Auth (`src/proxy.ts`, `src/lib/auth.ts`, `src/lib/session.ts`):** `src/proxy.ts` (Next 16's renamed
 `middleware.ts`, Node runtime) is the single gate for every request — API and page routes alike. It
