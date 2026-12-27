@@ -112,9 +112,8 @@ export function RequirementsGrid({
     const t = useT();
 
     return (
-        // As wide as its few short columns, not the page: each input stays next to its role name.
-        <div className="w-fit max-w-full overflow-x-auto rounded-lg border border-border bg-card">
-            <Table className="w-auto">
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <Table>
                 <TableCaption className="sr-only">{t.coverage.gridCaption}</TableCaption>
                 <TableHeader>
                     <TableRow>

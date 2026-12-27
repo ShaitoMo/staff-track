@@ -20,8 +20,8 @@ export async function RoleList({ roles, canEdit }: { roles: RoleWithMembers[]; c
     }
 
     return (
-        <div className="w-full overflow-x-auto rounded-lg border border-border bg-card sm:w-fit sm:max-w-full">
-            <Table className="sm:w-auto">
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <Table>
                 <TableCaption className="sr-only">{t.roles.caption}</TableCaption>
                 <TableHeader>
                     <TableRow>

@@ -8,17 +8,17 @@ import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /**
- * A page form as one card: sections under rules, the submit button in a footer. The caller sets the
- * width (`max-w-3xl` for a couple of fields, `max-w-5xl` when short fields share rows). On a touch
+ * A page form as one card: sections under rules, the submit button in a footer. It fills the page
+ * column (the shell sets that width), so short fields share a row instead of stretching. On a touch
  * screen the text fields and pickers grow to a 44px target; a mouse keeps the compact 32px.
  * Pass `dirty` to ask before the page is left with unsaved changes (see `UnsavedChangesGuard`).
  */
-export function FormCard({ className, children, dirty, ...props }: React.ComponentProps<"form"> & { dirty?: boolean }) {
+export function FormCard({ children, dirty, ...props }: Omit<React.ComponentProps<"form">, "className"> & { dirty?: boolean }) {
     return (
         <>
             {/* outside the form, so clicks in its portaled dialog never bubble into it */}
             {dirty !== undefined ? <UnsavedChangesGuard dirty={dirty} /> : null}
-            <form noValidate className={cn("w-full", className)} {...props}>
+            <form noValidate className="w-full" {...props}>
                 <div className="rounded-xl bg-card ring-1 ring-foreground/10 [@media(pointer:coarse)]:**:data-[slot=input]:h-11! [@media(pointer:coarse)]:**:data-[slot=select-trigger]:h-11!">
                     {children}
                 </div>
@@ -36,13 +36,14 @@ export function FormAlerts({ children }: { children: React.ReactNode }) {
  * One section: its name in a narrow left column from `md` up, the fields to the right; on a phone,
  * the name above. The legend floats so it leaves the fieldset's border and sits in the grid like any
  * other box (HTML: a floated legend isn't the "rendered legend"). Pass `className` to lay the fields
- * out, e.g. `lg:grid-cols-3` to put short pickers side by side.
+ * out, e.g. `lg:grid-cols-3` to put short pickers side by side. Both grids start from one shrinkable
+ * column, so a wide table inside scrolls in its own box instead of widening the page on a phone.
  */
 export function FormSection({ legend, className, children }: { legend: string; className?: string; children: React.ReactNode }) {
     return (
-        <FieldSet className="grid gap-x-8 gap-y-4 border-t border-border px-4 py-6 first-of-type:border-t-0 sm:px-6 md:grid-cols-[10rem_minmax(0,1fr)]">
+        <FieldSet className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-4 border-t border-border px-4 py-6 first-of-type:border-t-0 sm:px-6 md:grid-cols-[10rem_minmax(0,1fr)]">
             <FieldLegend className="float-start mb-0 font-semibold">{legend}</FieldLegend>
-            <div className={cn("grid min-w-0 content-start items-start gap-x-4 gap-y-5", className)}>{children}</div>
+            <div className={cn("grid min-w-0 grid-cols-1 content-start items-start gap-x-4 gap-y-5", className)}>{children}</div>
         </FieldSet>
     );
 }

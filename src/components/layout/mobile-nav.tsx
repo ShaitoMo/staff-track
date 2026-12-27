@@ -46,7 +46,7 @@ export function MobileNav({ isOwner }: { isOwner: boolean }) {
                         <XIcon />
                     </SheetClose>
                 </div>
-                <div className="overflow-y-auto px-3 py-4">
+                <div className="overflow-y-auto sidebar-scrollbar px-3 py-4">
                     {/* the page you're already on doesn't navigate, so that one link closes the menu itself */}
                     <SidebarNav isOwner={isOwner} onCurrentPage={() => setOpenOn(null)} />
                 </div>

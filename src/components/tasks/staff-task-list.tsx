@@ -48,7 +48,7 @@ export async function StaffTaskList({ userId }: { userId: number }) {
         // the session outlives an account removed or locked within the token's 10 minutes
         if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
             return (
-                <Alert variant="destructive" className="max-w-2xl">
+                <Alert variant="destructive">
                     <AlertCircleIcon />
                     <AlertDescription>{t.tasks.myTasksFailed}</AlertDescription>
                 </Alert>
@@ -67,7 +67,7 @@ export async function StaffTaskList({ userId }: { userId: number }) {
 
     return (
         <CompletionNoticeProvider>
-            <div className="flex max-w-2xl flex-col gap-8 lg:max-w-5xl">
+            <div className="flex flex-col gap-8">
                 {doable.length === 0 && missed.length === 0 ? (
                     <Empty>
                         <EmptyHeader>

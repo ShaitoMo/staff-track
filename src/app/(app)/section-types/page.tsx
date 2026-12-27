@@ -36,7 +36,7 @@ export default async function SectionTypesPage() {
                     </EmptyHeader>
                 </Empty>
             ) : (
-                <ul className="max-w-3xl divide-y divide-border rounded-lg border border-border bg-card">
+                <ul className="divide-y divide-border rounded-lg border border-border bg-card">
                     {types.map((type) => (
                         <li key={type.sectionTypeId} className="flex min-h-11 flex-wrap items-center gap-3 px-3 py-2 text-sm">
                             <span className="min-w-0 flex-1 truncate font-medium"><bdi>{localText(type.name, type.nameAr, locale)}</bdi></span>

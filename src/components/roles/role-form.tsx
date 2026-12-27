@@ -45,8 +45,8 @@ export function RoleForm() {
     }
 
     return (
-        // Beside the Roles heading: adding a role is occasional, so it stays out of the list's way.
-        <form onSubmit={handleSubmit} noValidate className="flex w-full flex-col gap-3 sm:w-auto sm:max-w-lg">
+        // Under the list it adds a row to: adding a role is occasional, so the list comes first.
+        <form onSubmit={handleSubmit} noValidate className="flex max-w-2xl flex-col gap-3">
             {submitError ? (
                 <Alert variant="destructive">
                     <AlertCircleIcon />

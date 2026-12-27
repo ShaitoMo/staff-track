@@ -183,7 +183,7 @@ export function TaskForm({ branches, roles, users, userBranches, mode = "create"
 
     // short pickers share rows, so the card can use the page's width without stretching a date to 500px
     return (
-        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending} className="max-w-5xl">
+        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending}>
             {submitError ? (
                 <FormAlerts>
                     <Alert variant="destructive">

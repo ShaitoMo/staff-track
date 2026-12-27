@@ -128,7 +128,7 @@ export function SchedulingRulesEditor({
     }
 
     return (
-        <FormCard className="max-w-4xl" onSubmit={save} dirty={dirty && !pending}>
+        <FormCard onSubmit={save} dirty={dirty && !pending}>
             {(error || message) && (
                 <FormAlerts>
                     {error && (

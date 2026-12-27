@@ -53,7 +53,7 @@ export function ResetPasswordForm({ userId, name }: { userId: number; name: stri
     }
 
     return (
-        <FormCard onSubmit={handleSubmit} className="max-w-5xl">
+        <FormCard onSubmit={handleSubmit}>
             {submitError !== null || done ? (
                 <FormAlerts>
                     {submitError !== null ? (
