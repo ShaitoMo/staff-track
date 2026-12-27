@@ -150,6 +150,20 @@
     /* room for the scrollbar is always kept, so going from a short page to a long one doesn't shift everything */
     scrollbar-gutter: stable;
   }
+  /* in Arabic that room is on the left bar's side, so it and the scrollbar take the bar's
+     colors instead of showing as a light strip */
+  @media screen and (width >= 64rem) {
+    html[dir="rtl"]:has([data-nav-bar]) {
+      background: var(--sidebar);
+      scrollbar-color: color-mix(in oklab, var(--sidebar-muted-foreground) 60%, transparent) var(--sidebar);
+    }
+    html[dir="rtl"]:has([data-nav-bar]) > body {
+      /* at 125% display scaling the page ends partway through a pixel; dark there, or a light hairline shows */
+      background: linear-gradient(to left, var(--sidebar) 2px, var(--background) 0);
+      /* the color is inherited; scrollers inside the page keep the browser's own */
+      scrollbar-color: auto;
+    }
+  }
   /* the page around a schedule draft with unsaved changes (useLockOutside): still in view, out of reach */
   [data-edit-locked] {
     @apply opacity-50 transition-opacity;
