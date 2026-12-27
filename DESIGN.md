@@ -175,6 +175,7 @@ Modest, slightly restrained corner rounding — `--radius: 0.45rem` (~7px) as th
 - **Skip link.** "Skip to content" is the first Tab stop on every signed-in page and moves focus to `<main id="main">`.
 - **One blue per screen holds when branches stack.** A per-branch action that's primary on one branch's page (Import file) goes outline when "All branches" stacks several, so the screen never shows a row of blue buttons.
 - **Tables sit on Card**, like every other panel: `rounded-lg border border-border bg-card`. Row actions are outline buttons (`cn(buttonVariants({ variant: "outline", size: "sm" }))` — without `cn` the base `border-transparent` wins and the outline disappears), a secondary action beside them ghost.
+- **Audit rows** (`audit-table.tsx`) wrap instead of truncating: who or what on one line, its day and hours unbroken on the next, so a clipped cell never shows half a time. The action name ends in a muted chevron and its button covers the whole cell (the whole card on a phone). An empty result names the filters behind it and offers a way out of each.
 - **Role names** are stored lowercase and shown capitalized wherever they stand alone (table row headers, pickers, badges); inside a sentence ("Short: 1 cashier") they stay lowercase.
 
 ### Page forms

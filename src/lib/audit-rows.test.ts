@@ -68,6 +68,7 @@ describe("buildAuditRow", () => {
         });
 
         expect(deleted.item).toBe("Ali, Mon 28 Dec, 08:00–16:00");
+        expect([deleted.itemName, deleted.itemWhen]).toEqual(["Ali", "Mon 28 Dec, 08:00–16:00"]);
         expect(deleted.summary).toBeNull();
         expect(deleted.changes).toEqual([
             { label: "Person", from: "Ali", to: null },
@@ -129,7 +130,7 @@ describe("buildAuditRow", () => {
             row({ action: "session.signInFailed", userId: null, userName: null, branchId: null, branchName: null, branchNameAr: null, details: { subject, changes: [] } });
 
         expect(failed({ phone: "70123456", userId: ALI })).toMatchObject({ user: null, item: "70123456 (Ali)", branch: null });
-        expect(failed({ phone: "70999999" }).item).toBe("70999999");
+        expect(failed({ phone: "70999999" })).toMatchObject({ item: "70999999", itemName: "70999999", itemWhen: null });
     });
 
     it("shows two changes and counts the rest", () => {

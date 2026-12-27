@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ChevronRightIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useT } from "@/i18n/client";
@@ -21,16 +22,29 @@ function changesHeading([first]: AuditChangeRow[], t: ReturnType<typeof useT>): 
     return first.to === null ? t.audit.removed : t.audit.changes;
 }
 
-/** The action's name, everywhere it appears: pressing it opens the whole entry, with the IP address. */
+/**
+ * The action's name, everywhere it appears: pressing it opens the whole entry, with the IP address. Its
+ * press area fills the nearest `relative` ancestor (the table cell, the phone card), and the chevron says it opens.
+ */
 export function AuditEntryDialog({ row }: { row: AuditRow }) {
     const t = useT();
 
     return (
         <Dialog>
-            <DialogTrigger render={<button type="button" className="text-start font-medium underline-offset-2 hover:underline" />}>
-                {row.action}
-                {/* fifty rows can share an action, so its name alone wouldn't tell two buttons apart */}
-                <span className="sr-only">{["", row.item, row.time].filter((part) => part !== null).join(t.common.listSeparator)}</span>
+            <DialogTrigger
+                render={
+                    <button
+                        type="button"
+                        className="flex w-full cursor-pointer items-center justify-between gap-2 text-start font-medium underline-offset-2 after:absolute after:inset-0 hover:underline"
+                    />
+                }
+            >
+                <span>
+                    {row.action}
+                    {/* fifty rows can share an action, so its name alone wouldn't tell two buttons apart */}
+                    <span className="sr-only">{["", row.item, row.time].filter((part) => part !== null).join(t.common.listSeparator)}</span>
+                </span>
+                <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
             </DialogTrigger>
             <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>

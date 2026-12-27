@@ -25,6 +25,9 @@ export interface AuditRow {
     action: string;
     /** What was acted on: "Ali, Mon 28 Dec, 08:00–16:00". */
     item: string | null;
+    /** `item` in its two parts, for a list that puts them on separate lines: "Ali", then "Mon 28 Dec, 08:00–16:00". */
+    itemName: string | null;
+    itemWhen: string | null;
     branch: string | null;
     /** The change in a few words: "Clock-in: 08:40 → 08:00", or a bulk action's totals. */
     summary: string | null;
@@ -58,7 +61,8 @@ export function hasNoBranch(action: AuditAction): boolean {
 export function buildAuditRow(entry: AuditEntryView, t: Dictionary, locale: Locale): AuditRow {
     const wording = { t, locale };
     const { changes, items = [] } = entry.details;
-    const item = describeSubject(entry.details.subject, wording);
+    const { name, when } = describeSubjectParts(entry.details.subject, wording);
+    const itemName = name !== null && auditGroupOf(entry.action) === "role" ? capitalize(name) : name;
     const totals = describeTotals(entry.details, wording);
 
     return {
@@ -66,7 +70,9 @@ export function buildAuditRow(entry: AuditEntryView, t: Dictionary, locale: Loca
         time: formatLatestPunch(new Date(entry.createdAt), locale),
         user: entry.userName ?? (entry.userId === null ? null : `#${entry.userId}`),
         action: t.audit.actions[entry.action],
-        item: item !== null && auditGroupOf(entry.action) === "role" ? capitalize(item) : item,
+        item: joinParts([itemName, when], wording),
+        itemName,
+        itemWhen: when,
         branch: localText(entry.branchName, entry.branchNameAr, locale) ?? (entry.branchId === null ? null : `#${entry.branchId}`),
         summary: totals ?? summarizeChanges(changes, wording),
         totals,
@@ -99,7 +105,18 @@ function refText(ref: AuditRef, locale: Locale): string {
     return name === null ? ltr(`#${ref.id}`) : isolate(name);
 }
 
-function describeSubject(subject: AuditSubject, { t, locale }: Wording): string | null {
+function joinParts(parts: (string | null)[], { t }: Wording): string | null {
+    return parts.filter((part) => part !== null).join(t.common.listSeparator) || null;
+}
+
+function describeSubject(subject: AuditSubject, wording: Wording): string | null {
+    const { name, when } = describeSubjectParts(subject, wording);
+    return joinParts([name, when], wording);
+}
+
+/** What was acted on, and the day and hours that tell it from the same person's or task's others. */
+function describeSubjectParts(subject: AuditSubject, wording: Wording): { name: string | null; when: string | null } {
+    const { t, locale } = wording;
     const text = (field: AuditField): string | null => {
         const value = subject[field];
         if (isRef(value)) return refText(value, locale);
@@ -116,7 +133,7 @@ function describeSubject(subject: AuditSubject, { t, locale }: Wording): string 
     const week = text("weekStart");
     const file = text("fileName");
 
-    const main = typed("name", "nameAr")
+    const name = typed("name", "nameAr")
         ?? typed("title", "titleAr")
         // only a failed sign-in is known by its number: a user's entry has their name
         ?? (phone !== null ? `${ltr(phone)}${person === null ? "" : ` (${person})`}` : null)
@@ -132,7 +149,7 @@ function describeSubject(subject: AuditSubject, { t, locale }: Wording): string 
     const end = text("endTime");
     const hours = start !== null && end !== null ? ltr(`${start.slice(0, 5)}–${end.slice(0, 5)}`) : null;
 
-    return [main, day === null ? null : formatDay(day, locale), hours].filter((part) => part !== null).join(t.common.listSeparator) || null;
+    return { name, when: joinParts([day === null ? null : formatDay(day, locale), hours], wording) };
 }
 
 function describeChange({ field, from, to }: AuditChange, wording: Wording, short = false): AuditChangeRow {

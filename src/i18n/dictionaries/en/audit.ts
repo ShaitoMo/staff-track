@@ -25,6 +25,11 @@ export const audit = {
     anyone: "Anyone",
     anyAction: "Any action",
     failedSignIns: "Failed sign-ins",
+    shortcuts: "Shortcuts",
+    last7Days: "Last 7 days",
+    last30Days: "Last 30 days",
+    /** Heads the item column when only failed sign-ins are listed. */
+    numberTried: "Number tried",
     clearFilters: "Clear filters",
     entries: (n: number) => plural("en", n, { one: "# entry", other: "# entries" }),
     onlyBranch: (branch: string) =>
@@ -33,7 +38,13 @@ export const audit = {
     noneYet: "Nothing recorded yet",
     noneYetDescription: "Changes and sign-ins will show up here as they happen.",
     noMatches: "No matching entries",
-    noMatchesDescription: "Nothing was recorded for these filters.",
+    noMatchesDescription: (filters: string) => `Nothing was recorded for: ${filters}.`,
+    since: (date: string) => `since ${date}`,
+    until: (date: string) => `until ${date}`,
+    showAllBranches: "Show all branches",
+    reversedDates: "These dates are the wrong way round",
+    reversedDatesDescription: (from: string, to: string) => `“From” (${from}) is after “To” (${to}).`,
+    swapDates: "Swap the dates",
     /** Who did it, when nobody was signed in. */
     nobody: "Not signed in",
     changes: "What changed",
