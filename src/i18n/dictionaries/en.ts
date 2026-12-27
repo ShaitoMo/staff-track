@@ -1,4 +1,5 @@
 import * as attendance from "./en/attendance";
+import * as audit from "./en/audit";
 import * as common from "./en/common";
 import * as dashboard from "./en/dashboard";
 import * as errors from "./en/errors";
@@ -12,6 +13,6 @@ import * as tasks from "./en/tasks";
 import * as words from "./en/words";
 
 /** One namespace per area; every file under ./en exports its areas as named objects. */
-export const en = { ...attendance, ...common, ...dashboard, ...errors, ...guide, ...layout, ...login, ...password, ...schedule, ...setup, ...tasks, ...words };
+export const en = { ...attendance, ...audit, ...common, ...dashboard, ...errors, ...guide, ...layout, ...login, ...password, ...schedule, ...setup, ...tasks, ...words };
 
 export type Dictionary = typeof en;

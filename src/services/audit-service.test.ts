@@ -1,6 +1,6 @@
 jest.mock('@/lib/logger', () => ({ logger: { error: jest.fn() } }));
 jest.mock('@/repository/audit-repository', () => ({
-    AuditRepository: { create: jest.fn(), getNames: jest.fn(), findUserIdByPhone: jest.fn(), deleteBefore: jest.fn() },
+    AuditRepository: { create: jest.fn(), getNames: jest.fn(), findUserIdByPhone: jest.fn(), deleteBefore: jest.fn(), findPage: jest.fn() },
 }));
 
 import { logger } from '@/lib/logger';
@@ -225,6 +225,34 @@ describe('AuditService.recordFailedSignIn', () => {
         findUserIdByPhone.mockRejectedValue(new Error('database gone'));
 
         await expect(AuditService.recordFailedSignIn('70123456', null)).resolves.toBeUndefined();
+    });
+});
+
+describe('AuditService.getPage', () => {
+    const findPage = AuditRepository.findPage as jest.MockedFunction<typeof AuditRepository.findPage>;
+
+    beforeEach(() => {
+        findPage.mockResolvedValue({ items: [], total: 120 });
+    });
+
+    it('reads 50 entries a page', async () => {
+        await expect(AuditService.getPage({ page: 3 })).resolves.toEqual({ items: [], total: 120, page: 3, limit: 50 });
+
+        expect(findPage).toHaveBeenCalledWith({}, 100, 50);
+    });
+
+    it('counts both days whole, on the Beirut clock in winter and summer', async () => {
+        await AuditService.getPage({ page: 1, from: new Date('2026-12-01T00:00:00Z'), to: new Date('2026-12-05T00:00:00Z') });
+        await AuditService.getPage({ page: 1, from: new Date('2026-07-01T00:00:00Z'), to: new Date('2026-07-01T00:00:00Z') });
+
+        expect(findPage.mock.calls[0][0]).toEqual({ since: new Date('2026-11-30T22:00:00Z'), before: new Date('2026-12-05T22:00:00Z') });
+        expect(findPage.mock.calls[1][0]).toEqual({ since: new Date('2026-06-30T21:00:00Z'), before: new Date('2026-07-01T21:00:00Z') });
+    });
+
+    it('narrows by who, what and where', async () => {
+        await AuditService.getPage({ page: 1, userId: 7, action: 'shift.delete', branchId: 2 });
+
+        expect(findPage).toHaveBeenCalledWith({ userId: 7, action: 'shift.delete', branchId: 2 }, 0, 50);
     });
 });
 

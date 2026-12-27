@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { DateOnlySchema } from '@/types/date-only';
+
 /** Everything the audit log records. The part before the dot is what was acted on. */
 export const AUDIT_ACTIONS = [
     'session.signIn', 'session.signInFailed', 'session.signOut',
@@ -18,6 +21,11 @@ export const AUDIT_ACTIONS = [
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+/** What was acted on: the part of an action before the dot. */
+export type AuditGroup = AuditAction extends `${infer Group}.${string}` ? Group : never;
+
+export const auditGroupOf = (action: AuditAction): AuditGroup => action.split('.')[0] as AuditGroup;
 
 /**
  * The only fields an entry may carry, in camelCase whatever the source view uses. An allowlist, so a
@@ -87,6 +95,45 @@ export interface AuditEvent extends AuditSnapshot {
     subject?: object;
     counts?: Record<string, number>;
     items?: AuditSnapshot[];
+}
+
+// ---------- Reading it back (GET /api/audit) ----------
+
+export const AUDIT_PAGE_SIZE = 50;
+
+/** Every filter is optional and they combine with AND. `from`/`to` are Beirut calendar days, both counted whole. */
+export const AuditQuerySchema = z.object({
+    /** Who did it; for failed sign-ins, whose number was tried. */
+    userId: z.coerce.number().int().positive().optional(),
+    action: z.enum(AUDIT_ACTIONS).optional(),
+    branchId: z.coerce.number().int().positive().optional(),
+    from: DateOnlySchema.optional(),
+    to: DateOnlySchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+});
+
+export type AuditQuery = z.infer<typeof AuditQuerySchema>;
+
+/** One entry, with the names it was saved with. */
+export interface AuditEntryView {
+    auditId: number;
+    createdAt: string;
+    userId: number | null;
+    userName: string | null;
+    action: AuditAction;
+    entityId: number | null;
+    branchId: number | null;
+    branchName: string | null;
+    branchNameAr: string | null;
+    details: AuditDetails;
+    ip: string | null;
+}
+
+export interface AuditPage {
+    items: AuditEntryView[];
+    total: number;
+    page: number;
+    limit: number;
 }
 
 export interface AuditActor {

@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
-import { AuditAction, AuditDetails } from '@/types/audit';
+import { AuditAction, AuditDetails, AuditEntryView } from '@/types/audit';
 
 export interface NewAuditEntry {
     action: AuditAction;
@@ -12,6 +12,15 @@ export interface NewAuditEntry {
     branchNameAr: string | null;
     details: AuditDetails;
     ip: string | null;
+}
+
+/** `since` is included, `before` isn't. */
+export interface AuditFilter {
+    userId?: number;
+    action?: AuditAction;
+    branchId?: number;
+    since?: Date;
+    before?: Date;
 }
 
 export type AuditNameKind = 'user' | 'branch' | 'role' | 'register' | 'period' | 'sectionType' | 'section' | 'folder';
@@ -47,6 +56,31 @@ export class AuditRepository {
     static async create(entry: NewAuditEntry): Promise<void> {
         // AuditDetails is plain JSON, but an interface has no index signature for Prisma's type to match
         await db.auditEntry.create({ data: { ...entry, details: entry.details as unknown as Prisma.InputJsonObject } });
+    }
+
+    /** Newest first (id breaks ties, so pages don't overlap), and how many match in all. */
+    static async findPage(filter: AuditFilter, skip: number, take: number): Promise<{ items: AuditEntryView[]; total: number }> {
+        const { userId, action, branchId, since, before } = filter;
+        // nobody is signed in when a sign-in fails: the entry only says whose number it was
+        const byPerson: Prisma.AuditEntryWhereInput = action === 'session.signInFailed' && userId !== undefined
+            ? { details: { path: ['subject', 'userId', 'id'], equals: userId } }
+            : { userId };
+        const matching: Prisma.AuditEntryWhereInput = { ...byPerson, action, branchId, createdAt: { gte: since, lt: before } };
+        const [rows, total] = await db.$transaction([
+            db.auditEntry.findMany({ where: matching, orderBy: [{ createdAt: 'desc' }, { auditId: 'desc' }], skip, take }),
+            db.auditEntry.count({ where: matching }),
+        ]);
+
+        // only create() writes this table, so these columns hold what it was given
+        return {
+            items: rows.map((row) => ({
+                ...row,
+                createdAt: row.createdAt.toISOString(),
+                action: row.action as AuditAction,
+                details: row.details as unknown as AuditDetails,
+            })),
+            total,
+        };
     }
 
     /** The current names of these ids, one query per kind asked for. An id with no row is left out. */

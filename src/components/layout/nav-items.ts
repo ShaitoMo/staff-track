@@ -3,6 +3,7 @@ import {
     CalendarDays,
     ClipboardList,
     Clock,
+    History,
     House,
     LayoutDashboard,
     LayoutGrid,
@@ -24,7 +25,7 @@ export interface NavItem {
     href: string;
     label: NavLabel;
     icon: LucideIcon;
-    /** An Owner-only catalogue: a Manager can't change it, so it isn't in their sidebar. */
+    /** An Owner-only page: a Manager can't use it, so it isn't in their sidebar. */
     ownerOnly?: true;
     /** What a Manager sees it called, when they can only use part of the page. */
     managerLabel?: NavLabel;
@@ -52,6 +53,7 @@ export const MANAGER_NAV_GROUPS: { label: NavLabel; items: NavItem[] }[] = [
             { href: "/roles", label: "roles", managerLabel: "coverage", icon: ShieldCheck },
             { href: "/scheduling-rules", label: "schedulingRules", icon: SlidersHorizontal },
             { href: "/section-types", label: "sectionTypes", icon: LayoutGrid, ownerOnly: true },
+            { href: "/audit", label: "audit", icon: History, ownerOnly: true },
         ],
     },
 ];
