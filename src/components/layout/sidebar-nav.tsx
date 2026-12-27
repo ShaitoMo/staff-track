@@ -10,8 +10,9 @@ import { TOUCH_HEIGHT } from "@/lib/touch";
 import { cn } from "@/lib/utils";
 
 // on Ledger Ink the app's blue focus outline is only 3.2:1, so it goes light here (14:1)
+// rows give up height with the window (36px down to 24px, WCAG 2.5.8's minimum), so the whole menu shows without scrolling
 const ITEM = cn(
-    "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-sidebar-foreground",
+    "flex h-[clamp(1.5rem,6dvh-0.5rem,2.25rem)] shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-sidebar-foreground",
     TOUCH_HEIGHT,
 );
 const ITEM_RESTING = "text-sidebar-foreground hover:bg-sidebar-accent/60";
@@ -30,7 +31,7 @@ export function SidebarNav({ isOwner, onCurrentPage }: { isOwner: boolean; onCur
     const t = useT();
 
     return (
-        <nav aria-label={t.layout.sections} className="flex flex-col gap-5">
+        <nav aria-label={t.layout.sections} className="flex flex-col gap-[clamp(0.5rem,2dvh,1.25rem)]">
             {navGroupsFor(isOwner).map((group) => (
                 <div key={group.label} className="flex flex-col gap-0.5">
                     {/* a label, not a heading: as h2s they came before every page's h1 in the heading list */}

@@ -66,7 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                     // Card, a step up from the Paper page, so the bar reads as its own band (no shadow: flat by default)
                     "sticky top-0 z-30 flex h-14 shrink-0 items-center border-b border-border bg-card print:hidden",
                     // the dark column runs unbroken past the top bar, so its light rule stops where the column starts
-                    canManage && "lg:border-b-0",
+                    canManage && "lg:border-b-0 rtl:lg:bg-sidebar",
                 )}
             >
                 {/* on a wide screen the brand tops the dark left bar, so the switcher starts where the page area does */}
@@ -87,7 +87,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                         {t.common.appName}
                     </Link>
                 </div>
-                <div className={cn("flex h-full min-w-0 flex-1 items-center gap-3 pe-2 lg:px-6", canManage && "lg:border-b lg:border-border")}>
+                <div className={cn("flex h-full min-w-0 flex-1 items-center gap-3 pe-2 lg:px-6", canManage && "lg:border-b lg:border-border lg:bg-card")}>
                     {canManage ? (
                         <Suspense>
                             <BranchSwitcher branches={branches} preference={preference} />
@@ -102,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </header>
             <div className="flex flex-1">
                 {canManage ? (
-                    <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto bg-sidebar sidebar-scrollbar px-3 py-5 text-sidebar-foreground lg:block print:hidden">
+                    <aside data-nav-bar className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto bg-sidebar sidebar-scrollbar px-3 py-[clamp(0.5rem,1.6dvh,1.25rem)] text-sidebar-foreground lg:block print:hidden">
                         <SidebarNav isOwner={isOwner} />
                     </aside>
                 ) : null}
