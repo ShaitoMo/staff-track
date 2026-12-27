@@ -67,7 +67,7 @@ export function RegisterForm({ mode, branches, registerId, initialValues }: Regi
     }
 
     return (
-        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending} className="max-w-3xl">
+        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending}>
             {submitError && (
                 <FormAlerts>
                     <Alert variant="destructive">
@@ -77,7 +77,7 @@ export function RegisterForm({ mode, branches, registerId, initialValues }: Regi
                 </FormAlerts>
             )}
 
-            <FormSection legend={t.setup.details} className="sm:grid-cols-2">
+            <FormSection legend={t.setup.details} className="sm:grid-cols-2 lg:grid-cols-3">
                 <Field data-invalid={!!errors.branchId || undefined}>
                     <FieldLabel htmlFor="branch">{t.setup.branch}</FieldLabel>
                     <Select

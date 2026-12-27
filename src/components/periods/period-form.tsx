@@ -118,7 +118,7 @@ export function PeriodForm({ mode, branches, canPickChainWide, defaultBranchId, 
     };
 
     return (
-        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending} className="max-w-3xl">
+        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending}>
             {submitError && (
                 <FormAlerts>
                     <Alert variant="destructive">
@@ -128,7 +128,7 @@ export function PeriodForm({ mode, branches, canPickChainWide, defaultBranchId, 
                 </FormAlerts>
             )}
 
-            <FormSection legend={t.setup.details} className="sm:grid-cols-2">
+            <FormSection legend={t.setup.details} className="sm:grid-cols-2 lg:grid-cols-3">
                 <BilingualFields
                     id="name"
                     label={t.setup.name}

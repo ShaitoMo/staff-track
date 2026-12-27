@@ -71,7 +71,7 @@ export default async function EditUserPage({
         <div className="flex flex-col gap-4">
             <h1 className="text-xl font-semibold">{t.setup.editName(targetUser.name)}</h1>
             {branch_warning && (
-                <Alert variant="destructive" className="max-w-5xl">
+                <Alert variant="destructive">
                     <AlertCircleIcon />
                     <AlertDescription>{t.users.createdButLinks(failedBranchNames)}</AlertDescription>
                 </Alert>

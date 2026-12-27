@@ -135,7 +135,7 @@ export async function StaffSchedule({
     const branchQuery: Record<string, string> = schedules.length > 1 ? { branch: String(active.branch_id) } : {};
 
     return (
-        <div className="flex max-w-2xl flex-col gap-6">
+        <div className="flex flex-col gap-6">
             <WeekNav basePath="/schedule" weekStart={weekStart} thisWeek={mondayOf(today)} query={branchQuery} />
             <BranchesFailedAlert failed={failed} consequence={t.schedule.shiftsMissingConsequence} />
 

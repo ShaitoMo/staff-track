@@ -69,7 +69,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                     canManage && "lg:border-b-0",
                 )}
             >
-                {/* on a wide screen the brand tops the dark left bar, so the switcher lines up with the page */}
+                {/* on a wide screen the brand tops the dark left bar, so the switcher starts where the page area does */}
                 <div
                     className={cn(
                         "flex h-full shrink-0 items-center gap-1 pe-3",
@@ -102,7 +102,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </header>
             <div className="flex flex-1">
                 {canManage ? (
-                    <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto bg-sidebar px-3 py-5 text-sidebar-foreground lg:block print:hidden">
+                    <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 overflow-y-auto bg-sidebar sidebar-scrollbar px-3 py-5 text-sidebar-foreground lg:block print:hidden">
                         <SidebarNav isOwner={isOwner} />
                     </aside>
                 ) : null}
@@ -111,10 +111,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                     {/* in the page column, so it sticks under the top bar without covering the left bar */}
                     <OfflineBanner />
                     <main id="main" tabIndex={-1} className={cn("min-w-0 flex-1 px-4 py-6 lg:px-6 print:p-0", !canManage && "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6")}>
-                        <Suspense>
-                            <BackButton followsSwitcher={canManage} />
-                        </Suspense>
-                        {children}
+                        {/* one centred column for every page, phone-shaped for staff below `lg`; a page whose root sets data-page-width="full" keeps the whole width */}
+                        <div className={cn("mx-auto w-full has-data-[page-width=full]:max-w-none", canManage ? "max-w-7xl" : "max-w-2xl lg:max-w-7xl")}>
+                            <Suspense>
+                                <BackButton followsSwitcher={canManage} />
+                            </Suspense>
+                            {children}
+                        </div>
                     </main>
                 </div>
             </div>

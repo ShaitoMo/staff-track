@@ -98,16 +98,14 @@ export default async function RolesPage({
             </section>
 
             <section aria-labelledby="roles-heading" className="flex flex-col gap-4 border-t border-border pt-8">
-                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                    <div className="flex flex-col gap-1">
-                        <h2 id="roles-heading" className="text-lg font-semibold">{t.roles.roles}</h2>
-                        {isOwner ? null : (
-                            <p className="text-sm text-muted-foreground">{t.roles.onlyYourBranches}</p>
-                        )}
-                    </div>
-                    {isOwner ? <RoleForm /> : null}
+                <div className="flex flex-col gap-1">
+                    <h2 id="roles-heading" className="text-lg font-semibold">{t.roles.roles}</h2>
+                    {isOwner ? null : (
+                        <p className="text-sm text-muted-foreground">{t.roles.onlyYourBranches}</p>
+                    )}
                 </div>
                 <RoleList roles={buildRoleMembers(visibleRoles, users, locale)} canEdit={isOwner} />
+                {isOwner ? <RoleForm /> : null}
             </section>
         </div>
     );

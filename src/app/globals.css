@@ -127,6 +127,12 @@
   --sidebar-ring: #0066cc;
 }
 
+/* the scrollbar of the left bar and its phone sheet, thin and on their dark surface; the browser's default is a white strip */
+@utility sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--sidebar-muted-foreground) 60%, transparent) transparent;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
@@ -141,6 +147,8 @@
   }
   html {
     @apply font-sans;
+    /* room for the scrollbar is always kept, so going from a short page to a long one doesn't shift everything */
+    scrollbar-gutter: stable;
   }
   /* the page around a schedule draft with unsaved changes (useLockOutside): still in view, out of reach */
   [data-edit-locked] {

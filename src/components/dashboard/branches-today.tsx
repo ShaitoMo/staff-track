@@ -280,7 +280,7 @@ export async function BranchesToday({ date, today, branchParam }: { date: string
                     <Stat label={t.dashboard.statTasksPending} value={total((s) => s.stats.tasks.pending)} />
                 </dl>
             ) : null}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className={cn("grid grid-cols-1 gap-4", summaries.length > 1 && "lg:grid-cols-2")}>
                 {summaries.map((summary) => (
                     <BranchCard key={summary.branchId} branch={summary} date={date} week={week} attendanceIn={attendanceIn} t={t} />
                 ))}

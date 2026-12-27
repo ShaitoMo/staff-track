@@ -84,7 +84,7 @@ export function BranchForm({ mode, branchId, initialValues }: BranchFormProps) {
     }
 
     return (
-        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending} className="max-w-3xl">
+        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending}>
             {submitError || notice ? (
                 <FormAlerts>
                     {submitError && (

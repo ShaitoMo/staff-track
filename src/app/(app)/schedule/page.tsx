@@ -132,7 +132,7 @@ export default async function SchedulePage({
     // "All branches" in the top bar: one week nav, then every branch's schedule
     if (branchId === undefined) {
         return (
-            <div data-print-target className="flex flex-col gap-6">
+            <div data-print-target data-page-width="full" className="flex flex-col gap-6">
                 <ScheduleHeader title={t.schedule.title} editing={editing} query={viewQuery} t={t} />
                 <div className="print:hidden">
                     <WeekNav
@@ -160,7 +160,7 @@ export default async function SchedulePage({
     }
 
     return (
-        <div data-print-target className="flex flex-col gap-6">
+        <div data-print-target data-page-width="full" className="flex flex-col gap-6">
             <ScheduleHeader title={t.schedule.titleFor(branchName ?? "")} editing={editing} query={viewQuery} t={t} />
             <Suspense key={`${branchId}-${weekStart}`} fallback={loading(t)}>
                 <ScheduleSection branchId={branchId} weekStart={weekStart} roles={visibleRoles} editing={editing} />

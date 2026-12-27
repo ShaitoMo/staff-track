@@ -187,7 +187,7 @@ export async function StaffToday({ userId, branchIds }: { userId: number; branch
         // the session outlives an account removed or locked within the token's 10 minutes
         if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
             return (
-                <Alert variant="destructive" className="max-w-2xl">
+                <Alert variant="destructive">
                     <AlertCircleIcon />
                     <AlertDescription>{t.dashboard.homeFailed}</AlertDescription>
                 </Alert>
@@ -211,7 +211,7 @@ export async function StaffToday({ userId, branchIds }: { userId: number; branch
     // a phone reads top to bottom; a wide screen keeps today as the main column and sets the rows beside it
     return (
         <CompletionNoticeProvider>
-            <div className="grid max-w-2xl gap-8 lg:max-w-7xl lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start xl:grid-cols-[minmax(0,1fr)_22rem]">
                 {failed > 0 ? (
                     <div className="lg:col-span-full">
                         <BranchesFailedAlert failed={failed} consequence={t.dashboard.shiftsMissingConsequence} />

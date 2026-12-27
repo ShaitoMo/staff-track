@@ -109,7 +109,7 @@ export async function MyAttendance({ userId, branchIds, weekStart }: { userId: n
         // the session outlives an account removed or locked within the token's 10 minutes
         if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
             return (
-                <Alert variant="destructive" className="max-w-3xl">
+                <Alert variant="destructive">
                     <AlertCircleIcon />
                     <AlertDescription>{t.attendance.myLoadFailed}</AlertDescription>
                 </Alert>
@@ -129,7 +129,7 @@ export async function MyAttendance({ userId, branchIds, weekStart }: { userId: n
 
     if (rows.length === 0) {
         return (
-            <p className="max-w-3xl rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+            <p className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
                 {emptyWeekMessage(weekStart, mondayOf(today), range, t)}{" "}
                 <Link href={`/schedule?week=${weekStart}`} className="text-primary underline-offset-4 hover:underline">
                     {t.attendance.seeSchedule}
@@ -146,7 +146,7 @@ export async function MyAttendance({ userId, branchIds, weekStart }: { userId: n
         .toSorted((a, b) => a.getTime() - b.getTime())[0];
 
     return (
-        <div className="flex max-w-3xl flex-col gap-6">
+        <div className="flex flex-col gap-6">
             <MissedTime
                 title={t.attendance.missedTime}
                 minutes={missedMinutes(report)}

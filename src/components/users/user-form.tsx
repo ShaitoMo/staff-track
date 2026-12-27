@@ -234,7 +234,7 @@ export function UserForm({ mode, userId, roles, branches, canEditRoleAndStatus, 
     }
 
     return (
-        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending} className="max-w-5xl">
+        <FormCard onSubmit={handleSubmit} dirty={dirty && !pending}>
             {submitError || branchWarnings.length > 0 ? (
                 <FormAlerts>
                     {submitError && (
