@@ -1,0 +1,121 @@
+import { ShiftList } from "@/components/attendance/shift-list";
+import { ShiftTable } from "@/components/attendance/shift-table";
+import { TodayMark } from "@/components/layout/today-mark";
+import { TaskRecord } from "@/components/profile/task-record";
+import { getI18n } from "@/i18n/server";
+import { fetchApi } from "@/lib/api-server";
+import { AttendanceRow, buildAttendanceRows, formatMinutes } from "@/lib/attendance-rows";
+import { formatDay, formatMonth } from "@/lib/coverage-rows";
+import { attendanceFigures, isAttendanceProblem, isTaskProblem, monthRange, taskFigures, taskOutcome } from "@/lib/employee-record";
+import type { AttendanceFreshnessView } from "@/types/attendance";
+import type { Branch } from "@/types/branch";
+import type { ScheduleVsActualRow } from "@/types/schedule-vs-actual";
+import type { TaskRecordView } from "@/types/task-record";
+
+function Nothing({ children }: { children: React.ReactNode }) {
+    return <p className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">{children}</p>;
+}
+
+/**
+ * One person's month: the figures, then each shift and task behind them, newest first. The figures
+ * always cover the whole month; "problems only" narrows just the lists.
+ */
+export async function MonthRecord({
+    userId,
+    name,
+    month,
+    today,
+    branches,
+    problemsOnly,
+}: {
+    userId: number;
+    name: string;
+    month: string;
+    today: string;
+    branches: Branch[];
+    problemsOnly: boolean;
+}) {
+    const { t, locale } = await getI18n();
+    const { from, to } = monthRange(month);
+    const [report, tasks] = await Promise.all([
+        fetchApi<ScheduleVsActualRow[]>(`/api/users/${userId}/schedule-vs-actual?from=${from}&to=${to}`),
+        fetchApi<TaskRecordView[]>(`/api/users/${userId}/task-record?from=${from}&to=${to}`),
+    ]);
+
+    // from the shifts, not the person's branches today: they may have left one since
+    const shiftBranchIds = [...new Set(report.map((row) => row.branch_id))];
+    const freshness = await Promise.all(
+        shiftBranchIds.map((id) => fetchApi<AttendanceFreshnessView>(`/api/branches/${id}/attendance-freshness`)),
+    );
+    const latestPunches = new Map(
+        freshness.map((branch) => [branch.branch_id, branch.latest_punch === null ? null : new Date(branch.latest_punch)]),
+    );
+
+    const shifts = buildAttendanceRows(report, [], { latestPunches, words: t.attendance.rows }).toReversed();
+    const attendance = attendanceFigures(shifts, report);
+    const work = taskFigures(tasks, today);
+    const shownShifts = problemsOnly ? shifts.filter(isAttendanceProblem) : shifts;
+    const shownTasks = problemsOnly ? tasks.filter((task) => isTaskProblem(taskOutcome(task, today))) : tasks;
+
+    const showBranch = new Set([...shiftBranchIds, ...tasks.map((task) => task.branchId)]).size > 1;
+    const branchNames = new Map(branches.map((branch) => [branch.branchId, branch.name]));
+    const monthName = formatMonth(month, locale);
+
+    const lead = (row: AttendanceRow) => (
+        <>
+            {formatDay(row.shiftDate, locale)}
+            {row.shiftDate === today ? <TodayMark /> : null}
+            {showBranch ? <span className="text-xs font-normal text-muted-foreground"><bdi>{branchNames.get(row.branchId)}</bdi></span> : null}
+        </>
+    );
+
+    const figures: { label: string; value: number; hint?: string }[] = [
+        { label: t.profile.shiftsWorked, value: attendance.worked },
+        { label: t.profile.timesLate, value: attendance.late, hint: attendance.late > 0 ? t.profile.inTotal(formatMinutes(attendance.lateMinutes, locale)) : undefined },
+        { label: t.profile.leftEarly, value: attendance.leftEarly, hint: attendance.leftEarly > 0 ? t.profile.inTotal(formatMinutes(attendance.earlyMinutes, locale)) : undefined },
+        { label: t.profile.noShows, value: attendance.noShows },
+        { label: t.profile.tasksOnTime, value: work.onTime, hint: t.profile.outOf(work.due) },
+        { label: t.profile.tasksOverdue, value: work.overdue, hint: work.overdue > 0 ? t.profile.overdueHint : undefined },
+    ];
+
+    return (
+        <div className="flex flex-col gap-6">
+            <section aria-label={t.profile.figures} className="flex flex-col gap-2">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-3 lg:grid-cols-6">
+                    {figures.map(({ label, value, hint }) => (
+                        <div key={label} className="flex flex-col gap-0.5">
+                            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+                            <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                            {hint !== undefined ? <dd className="text-xs text-muted-foreground">{hint}</dd> : null}
+                        </div>
+                    ))}
+                </dl>
+                {attendance.unsettled > 0 ? <p className="text-sm text-muted-foreground">{t.profile.unsettled(attendance.unsettled)}</p> : null}
+            </section>
+
+            <section aria-labelledby="profile-attendance" className="flex flex-col gap-3">
+                <h3 id="profile-attendance" className="text-base font-medium">{t.profile.attendance}</h3>
+                {shownShifts.length === 0 ? (
+                    <Nothing>{shifts.length === 0 ? t.profile.noShifts : t.profile.noShiftProblems}</Nothing>
+                ) : (
+                    <>
+                        <ShiftList rows={shownShifts} today={today} lead={lead} />
+                        <ShiftTable rows={shownShifts} today={today} caption={t.profile.shiftsCaption(name, monthName)} lead={lead} />
+                    </>
+                )}
+            </section>
+
+            <section aria-labelledby="profile-tasks" className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                    <h3 id="profile-tasks" className="text-base font-medium">{t.profile.tasks}</h3>
+                    <p className="text-sm text-muted-foreground">{t.profile.roleTasksNote}</p>
+                </div>
+                {shownTasks.length === 0 ? (
+                    <Nothing>{tasks.length === 0 ? t.profile.noTasks : t.profile.noTaskProblems}</Nothing>
+                ) : (
+                    <TaskRecord tasks={shownTasks} today={today} caption={t.profile.tasksCaption(name, monthName)} showBranch={showBranch} />
+                )}
+            </section>
+        </div>
+    );
+}

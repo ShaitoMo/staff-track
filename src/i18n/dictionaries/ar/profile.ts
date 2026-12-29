@@ -1,0 +1,57 @@
+import { isolate, plural } from "@/i18n/locales";
+import type { profile as en } from "../en/profile";
+import { words } from "./words";
+
+const shifts = (n: number) => plural("ar", n, { one: "مناوبة واحدة", two: "مناوبتان", few: "# مناوبات", other: "# مناوبة" });
+const byDays = (n: number) => plural("ar", n, { one: "يومًا واحدًا", two: "يومين", few: "# أيام", other: "# يومًا" });
+
+export const profile: typeof en = {
+    title: "الملف الشخصي",
+    noAccess: "ليس لديك صلاحية الوصول إلى ملف هذا الشخص.",
+    openFor: (name) => `فتح ملف ${isolate(name)}`,
+    phone: words.phone,
+    roles: words.roles,
+    branches: words.branches,
+    previousMonth: "الشهر السابق",
+    nextMonth: "الشهر التالي",
+    thisMonth: "هذا الشهر",
+    backToThisMonth: "العودة إلى هذا الشهر",
+    showLabel: "ما يُعرض",
+    everything: "الكل",
+    problemsOnly: "المشاكل فقط",
+    figures: "الملخّص",
+    shiftsWorked: "مناوبات عمل بها",
+    timesLate: "مرات التأخر",
+    leftEarly: "مغادرة مبكرة",
+    noShows: "الغياب",
+    tasksOnTime: "مهام في وقتها",
+    tasksOverdue: "مهام متأخرة",
+    inTotal: (time) => `المجموع ${time}`,
+    outOf: (n) => `من أصل ${n} مستحقة`,
+    overdueHint: "فائتة أو مفتوحة أو أُنجزت متأخرة",
+    unsettled: (n) => `${shifts(n)} لم تُحسم بعد: بصمة ناقصة، أو بيانات البصمة لم تُستورد. لا تُحسب أي منها غيابًا.`,
+    attendance: words.attendance,
+    shiftsCaption: (name, month) => `مناوبات ${isolate(name)}، ${month}`,
+    noShifts: "لا مناوبات هذا الشهر.",
+    noShiftProblems: "لا مشاكل في الحضور هذا الشهر.",
+    tasks: words.tasks,
+    tasksCaption: (name, month) => `مهام ${isolate(name)}، ${month}`,
+    roleTasksNote: "المهام المسندة إلى هذا الشخص، ومهام الدور التي أنجزها. لا تظهر مهمة دور لم ينجزها أحد، لأنها لم تكن لشخص بعينه.",
+    noTasks: "لا مهام هذا الشهر.",
+    noTaskProblems: "لا مشاكل في المهام هذا الشهر.",
+    task: "المهمة",
+    due: "الاستحقاق",
+    result: "النتيجة",
+    photo: "الصورة",
+    selfReported: "أبلغ عنها بنفسه",
+    outcome: {
+        on_time: "أُنجزت في وقتها",
+        done_late: "أُنجزت متأخرة",
+        missed: "فائتة",
+        still_overdue: "ما زالت متأخرة",
+        declined: "مرفوضة",
+        not_done_yet: "لم تُنجز بعد",
+    },
+    doneLate: (days) => `أُنجزت متأخرة ${byDays(days)}`,
+    sentLate: (days) => `أُرسلت متأخرة ${byDays(days)}`,
+};

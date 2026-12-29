@@ -1,0 +1,105 @@
+import type { AttendanceRow, AttendanceStatus } from '@/lib/attendance-rows';
+import { machineDayOf } from '@/lib/machine-time';
+import { toDateOnlyString } from '@/types/date-only';
+import type { ScheduleVsActualRow } from '@/types/schedule-vs-actual';
+import type { TaskRecordView } from '@/types/task-record';
+
+const MS_PER_DAY = 86_400_000;
+
+// ---------- Tasks ----------
+
+export type TaskOutcomeKind = 'on_time' | 'done_late' | 'missed' | 'still_overdue' | 'declined' | 'not_done_yet';
+
+export interface TaskOutcome {
+    kind: TaskOutcomeKind;
+    /** Whole days between the due day and the day it was done, in Beirut; 0 when on time or not done. */
+    daysLate: number;
+}
+
+/** How a task turned out. Tasks have a due day but no due time, so one due today isn't overdue until tomorrow. */
+export function taskOutcome(task: TaskRecordView, today: string): TaskOutcome {
+    if (task.status === 'pending') {
+        if (task.dueDate >= today) return { kind: 'not_done_yet', daysLate: 0 };
+        return { kind: task.recurring ? 'missed' : 'still_overdue', daysLate: 0 };
+    }
+
+    const daysLate = task.completedAt === null ? 0 : daysBetween(task.dueDate, new Date(task.completedAt));
+
+    if (task.status === 'rejected') return { kind: 'declined', daysLate };
+    return { kind: daysLate > 0 ? 'done_late' : 'on_time', daysLate };
+}
+
+function daysBetween(dueDate: string, completedAt: Date): number {
+    const due = Date.parse(`${dueDate}T00:00:00.000Z`);
+    return Math.max(0, Math.round((machineDayOf(completedAt).getTime() - due) / MS_PER_DAY));
+}
+
+const isOverdue = ({ kind, daysLate }: TaskOutcome) => kind === 'missed' || kind === 'still_overdue' || daysLate > 0;
+
+export const isTaskProblem = (outcome: TaskOutcome) => isOverdue(outcome) || outcome.kind === 'declined';
+
+/** Self-reported work is left out of on time and due: someone reporting their own work would raise their own figure. */
+export function taskFigures(tasks: TaskRecordView[], today: string): { onTime: number; due: number; overdue: number } {
+    const outcomes = tasks.map((task) => ({ selfReported: task.selfReported, outcome: taskOutcome(task, today) }));
+    const due = outcomes.filter(({ selfReported, outcome }) => !selfReported && outcome.kind !== 'not_done_yet');
+
+    return {
+        onTime: due.filter(({ outcome }) => outcome.kind === 'on_time').length,
+        due: due.length,
+        overdue: outcomes.filter(({ outcome }) => isOverdue(outcome)).length,
+    };
+}
+
+// ---------- Attendance ----------
+
+export interface AttendanceFigures {
+    worked: number;
+    late: number;
+    lateMinutes: number;
+    leftEarly: number;
+    earlyMinutes: number;
+    noShows: number;
+    /** Missing a punch, or its clock data isn't in yet: never counted as a no-show. */
+    unsettled: number;
+}
+
+const UNSETTLED: AttendanceStatus[] = ['missing_clock_in', 'missing_clock_out', 'not_imported'];
+
+/** `rows` are `report` built for display: they know which shifts can't be judged yet, the report has the minutes. */
+export function attendanceFigures(rows: AttendanceRow[], report: ScheduleVsActualRow[]): AttendanceFigures {
+    const late = report.filter((row) => row.is_late);
+    const leftEarly = report.filter((row) => row.left_early);
+
+    return {
+        worked: rows.filter((row) => row.clockIn !== null || row.clockOut !== null).length,
+        late: late.length,
+        lateMinutes: late.reduce((total, row) => total + (row.late_minutes ?? 0), 0),
+        leftEarly: leftEarly.length,
+        earlyMinutes: leftEarly.reduce((total, row) => total + (row.early_leave_minutes ?? 0), 0),
+        noShows: rows.filter((row) => row.status === 'no_show').length,
+        unsettled: rows.filter((row) => UNSETTLED.includes(row.status)).length,
+    };
+}
+
+const PROBLEMS: AttendanceStatus[] = ['no_show', 'missing_clock_in', 'missing_clock_out'];
+
+export const isAttendanceProblem = (row: AttendanceRow) => row.isLate || row.leftEarly || PROBLEMS.includes(row.status);
+
+// ---------- Months ----------
+
+/** The 'YYYY-MM' a `?month=` param asks for; anything else means the month `today` is in. */
+export function parseMonthParam(value: string | undefined, today: string): string {
+    return value !== undefined && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : today.slice(0, 7);
+}
+
+/** The month `by` months after `month`. */
+export function shiftMonth(month: string, by: number): string {
+    const [year, number] = month.split('-').map(Number);
+    return toDateOnlyString(new Date(Date.UTC(year, number - 1 + by, 1))).slice(0, 7);
+}
+
+/** The month's first and last day. */
+export function monthRange(month: string): { from: string; to: string } {
+    const [year, number] = month.split('-').map(Number);
+    return { from: `${month}-01`, to: toDateOnlyString(new Date(Date.UTC(year, number, 0))) };
+}

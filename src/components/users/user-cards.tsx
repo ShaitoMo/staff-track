@@ -1,3 +1,4 @@
+import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -16,7 +17,14 @@ export async function UserCards({ rows }: { rows: UserRow[] }) {
                     <CardContent className="flex flex-col gap-2">
                         <div className="flex items-start justify-between gap-2">
                             <div>
-                                <div className="font-medium"><bdi>{row.name}</bdi></div>
+                                <Link
+                                    href={`/users/${row.userId}`}
+                                    aria-label={t.profile.openFor(row.name)}
+                                    className="inline-flex items-center gap-1 font-medium hover:text-primary hover:underline [@media(pointer:coarse)]:min-h-11"
+                                >
+                                    <bdi>{row.name}</bdi>
+                                    <ChevronRightIcon className="size-3.5 text-muted-foreground rtl:rotate-180" aria-hidden />
+                                </Link>
                                 <div className="font-mono text-xs text-muted-foreground"><bdi dir="ltr">{row.phone}</bdi></div>
                             </div>
                             <Badge variant="outline" className={cn(!row.isActive && "border-dashed text-muted-foreground")}>

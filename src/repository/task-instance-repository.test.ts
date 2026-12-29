@@ -292,3 +292,24 @@ describe('history of a reassigned or stopped task', () => {
         });
     });
 });
+
+describe("getTaskRecord — whose tasks count", () => {
+    const from = new Date('2026-12-01T00:00:00Z');
+    const to = new Date('2026-12-31T00:00:00Z');
+
+    it("asks for the person's own days, stopped repeating tasks included, plus role work they did", async () => {
+        const findMany = jest.fn().mockResolvedValue([]);
+        (db as unknown as { taskInstance: unknown }).taskInstance = { findMany };
+
+        await TaskInstanceRepository.getTaskRecord(7, from, to);
+
+        expect(findMany.mock.calls[0][0].where).toEqual({
+            dueDate: { gte: from, lte: to },
+            AND: [
+                { OR: [{ assignedTo: 7 }, { assignedTo: null, completedBy: 7 }] },
+                // a one-off called off before it was done isn't a miss; a stopped routine's past days are
+                { OR: [{ status: { not: TaskStatus.pending } }, { task: { active: true } }, { task: { isRecurring: true } }] },
+            ],
+        });
+    });
+});

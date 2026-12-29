@@ -3,6 +3,7 @@ import {
     TaskInstanceFilters,
     AssignedToUserFilter,
 } from '@/repository/task-instance-repository';
+import { TaskRecordView } from '@/types/task-record';
 import { UserRepository } from '@/repository/user-repository';
 import { UserBranchRepository } from '@/repository/user-branch-repository';
 import { createPhotoUploadUrl, deletePhoto, verifyUploadedPhoto } from '@/lib/storage';
@@ -70,6 +71,15 @@ export class TaskInstanceService {
             completedFrom: filters.completed_from,
             assignedToUser,
         });
+    }
+
+    /** GET /users/:userId/task-record — what one person did and missed among the tasks due in the period. */
+    static async getTaskRecord(userId: number, from: Date, to: Date): Promise<TaskRecordView[]> {
+        if (!(await UserRepository.getUserById(userId))) {
+            throw new UserNotFoundError();
+        }
+
+        return TaskInstanceRepository.getTaskRecord(userId, from, to);
     }
 
     /**
