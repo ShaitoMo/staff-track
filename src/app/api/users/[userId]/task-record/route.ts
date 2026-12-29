@@ -50,8 +50,8 @@ export async function GET(
 
         const { from, to } = validationResult.data
         const record = await TaskInstanceService.getTaskRecord(userId, from, to)
-        // sharing one branch with someone doesn't entitle a manager to their tasks at the others
-        const visible = user.role === MANAGER_ROLE && user.userId !== userId
+        // a manager sees only the branches they manage now, on their own profile as on anyone's
+        const visible = user.role === MANAGER_ROLE
             ? record.filter((task) => user.branchIds.includes(task.branchId))
             : record
 

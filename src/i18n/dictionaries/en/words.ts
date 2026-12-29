@@ -32,6 +32,8 @@ export const words = {
     registers: "Registers",
     periods: "Periods",
     tasks: "Tasks",
+    task: "Task",
+    due: "Due",
     schedule: "Schedule",
     attendance: "Attendance",
     shelfGuide: "Shelf guide",

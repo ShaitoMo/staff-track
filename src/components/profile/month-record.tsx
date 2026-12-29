@@ -6,7 +6,7 @@ import { getI18n } from "@/i18n/server";
 import { fetchApi } from "@/lib/api-server";
 import { AttendanceRow, buildAttendanceRows, formatMinutes } from "@/lib/attendance-rows";
 import { formatDay, formatMonth } from "@/lib/coverage-rows";
-import { attendanceFigures, isAttendanceProblem, isTaskProblem, monthRange, taskFigures, taskOutcome } from "@/lib/employee-record";
+import { attendanceFigures, isAttendanceProblem, isTaskProblem, monthRange, taskFigures, taskOutcome } from "@/lib/profile-record";
 import type { AttendanceFreshnessView } from "@/types/attendance";
 import type { Branch } from "@/types/branch";
 import type { ScheduleVsActualRow } from "@/types/schedule-vs-actual";
@@ -26,6 +26,7 @@ export async function MonthRecord({
     month,
     today,
     branches,
+    onlyBranchIds,
     problemsOnly,
 }: {
     userId: number;
@@ -33,14 +34,19 @@ export async function MonthRecord({
     month: string;
     today: string;
     branches: Branch[];
+    /** The branches a manager is held to; null for an owner. */
+    onlyBranchIds: number[] | null;
     problemsOnly: boolean;
 }) {
     const { t, locale } = await getI18n();
     const { from, to } = monthRange(month);
-    const [report, tasks] = await Promise.all([
+    const [allShifts, tasks] = await Promise.all([
         fetchApi<ScheduleVsActualRow[]>(`/api/users/${userId}/schedule-vs-actual?from=${from}&to=${to}`),
         fetchApi<TaskRecordView[]>(`/api/users/${userId}/task-record?from=${from}&to=${to}`),
     ]);
+
+    // the API gives a manager all of their own shifts, those at a branch they have since left included
+    const report = onlyBranchIds === null ? allShifts : allShifts.filter((row) => onlyBranchIds.includes(row.branch_id));
 
     // from the shifts, not the person's branches today: they may have left one since
     const shiftBranchIds = [...new Set(report.map((row) => row.branch_id))];

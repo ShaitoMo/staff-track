@@ -1,4 +1,4 @@
-import { attendanceFigures, isAttendanceProblem, isTaskProblem, monthRange, parseMonthParam, shiftMonth, taskFigures, taskOutcome } from '@/lib/employee-record'
+import { attendanceFigures, isAttendanceProblem, isTaskProblem, monthRange, parseMonthParam, addMonths, taskFigures, taskOutcome } from '@/lib/profile-record'
 import { buildAttendanceRows } from '@/lib/attendance-rows'
 import type { ScheduleVsActualRow } from '@/types/schedule-vs-actual'
 import type { TaskRecordView } from '@/types/task-record'
@@ -113,7 +113,7 @@ describe('months', () => {
 
     it('covers the whole month and steps over a year', () => {
         expect(monthRange('2028-02')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
-        expect(shiftMonth('2026-12', 1)).toBe('2027-01')
-        expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+        expect(addMonths('2026-12', 1)).toBe('2027-01')
+        expect(addMonths('2026-01', -1)).toBe('2025-12')
     })
 })

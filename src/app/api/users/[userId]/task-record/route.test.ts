@@ -54,6 +54,12 @@ describe('GET /api/users/:userId/task-record', () => {
         expect(await (await call(5)).json()).toEqual([inBranch])
     })
 
+    it('holds a manager to their own branches on their own record too', async () => {
+        mockedGetCurrentUser.mockReturnValue(manager)
+
+        expect(await (await call(manager.userId)).json()).toEqual([inBranch])
+    })
+
     it('refuses a manager who shares no branch with the person', async () => {
         mockedGetCurrentUser.mockReturnValue(manager)
         mockedGetUserBranches.mockResolvedValue([{ branchId: 2 }])

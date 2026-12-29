@@ -3,7 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { getI18n } from "@/i18n/server";
 import { formatMonth } from "@/lib/coverage-rows";
-import { shiftMonth } from "@/lib/employee-record";
+import { addMonths } from "@/lib/profile-record";
 import { CHOSEN } from "@/lib/selection";
 import { TOUCH_HEIGHT, TOUCH_SIZE } from "@/lib/touch";
 import { cn } from "@/lib/utils";
@@ -28,11 +28,11 @@ export async function MonthBar({
     return (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex items-center gap-1">
-                <Link href={href(shiftMonth(month, -1))} scroll={false} aria-label={t.profile.previousMonth} className={arrow}>
+                <Link href={href(addMonths(month, -1))} scroll={false} aria-label={t.profile.previousMonth} className={arrow}>
                     <ChevronLeftIcon className="rtl:rotate-180" />
                 </Link>
                 <h2 className="min-w-32 px-1 text-center text-sm font-medium tabular-nums">{formatMonth(month, locale)}</h2>
-                <Link href={href(shiftMonth(month, 1))} scroll={false} aria-label={t.profile.nextMonth} className={arrow}>
+                <Link href={href(addMonths(month, 1))} scroll={false} aria-label={t.profile.nextMonth} className={arrow}>
                     <ChevronRightIcon className="rtl:rotate-180" />
                 </Link>
                 {month === thisMonth ? (

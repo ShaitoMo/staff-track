@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
 import { fetchApi, fetchLocalized } from "@/lib/api-server";
-import { parseMonthParam } from "@/lib/employee-record";
+import { parseMonthParam } from "@/lib/profile-record";
 import { todayDateString } from "@/lib/instance-rows";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
@@ -116,7 +116,15 @@ export default async function ProfilePage({
                 key={month}
                 fallback={<div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> {t.attendance.loading}</div>}
             >
-                <MonthRecord userId={userId} name={person.name} month={month} today={today} branches={branches} problemsOnly={problemsOnly} />
+                <MonthRecord
+                    userId={userId}
+                    name={person.name}
+                    month={month}
+                    today={today}
+                    branches={branches}
+                    onlyBranchIds={session.role === MANAGER_ROLE ? session.branchIds : null}
+                    problemsOnly={problemsOnly}
+                />
             </Suspense>
         </div>
     );

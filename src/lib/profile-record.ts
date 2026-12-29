@@ -93,7 +93,7 @@ export function parseMonthParam(value: string | undefined, today: string): strin
 }
 
 /** The month `by` months after `month`. */
-export function shiftMonth(month: string, by: number): string {
+export function addMonths(month: string, by: number): string {
     const [year, number] = month.split('-').map(Number);
     return toDateOnlyString(new Date(Date.UTC(year, number - 1 + by, 1))).slice(0, 7);
 }

@@ -5,7 +5,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import { getI18n } from "@/i18n/server";
 import { localText } from "@/lib/bilingual";
 import { formatDay } from "@/lib/coverage-rows";
-import { TaskOutcome, TaskOutcomeKind, taskOutcome } from "@/lib/employee-record";
+import { TaskOutcome, TaskOutcomeKind, taskOutcome } from "@/lib/profile-record";
 import type { TaskRecordView } from "@/types/task-record";
 
 // loudness as on attendance: on time is the quietest, a slip gets an outline, red is what went undone or was declined
@@ -54,6 +54,7 @@ export async function TaskRecord({
             task.selfReported ? t.profile.selfReported : null,
         ].filter((part) => part !== null).join(" · "),
     }));
+    const photoItem = (row: (typeof rows)[number]) => `${row.title}, ${formatDay(row.task.dueDate, locale)}`;
     const name = (row: (typeof rows)[number]) => (
         <>
             <span className="font-medium"><bdi>{row.title}</bdi></span>
@@ -72,7 +73,7 @@ export async function TaskRecord({
                             <OutcomeBadge outcome={row.outcome} t={t} />
                         </div>
                         {row.task.photoMediaId !== null ? (
-                            <PhotoLink mediaId={row.task.photoMediaId} className="w-fit py-1 text-sm text-primary hover:underline" />
+                            <PhotoLink mediaId={row.task.photoMediaId} item={photoItem(row)} className="w-fit py-1 text-sm text-primary hover:underline" />
                         ) : null}
                     </li>
                 ))}
@@ -94,7 +95,7 @@ export async function TaskRecord({
                                 <TableCell>{formatDay(row.task.dueDate, locale)}</TableCell>
                                 <TableCell className="whitespace-normal">{name(row)}</TableCell>
                                 <TableCell><OutcomeBadge outcome={row.outcome} t={t} /></TableCell>
-                                <TableCell>{row.task.photoMediaId !== null ? <PhotoLink mediaId={row.task.photoMediaId} /> : "—"}</TableCell>
+                                <TableCell>{row.task.photoMediaId !== null ? <PhotoLink mediaId={row.task.photoMediaId} item={photoItem(row)} /> : "—"}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
