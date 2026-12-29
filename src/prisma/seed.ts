@@ -659,6 +659,7 @@ async function main() {
         const reviewed = status === TaskStatus.verified || status === TaskStatus.rejected;
         return {
           taskId: task.taskId,
+          assignedTo: task.assignedTo,
           dueDate,
           status,
           completedBy: done ? completer!.userId : null,

@@ -55,7 +55,7 @@ export class TaskService {
             await TaskService.assertAssignmentIsValid(before, data);
         }
 
-        const after = await TasksRepository.updateTask(taskId, data);
+        const after = await TasksRepository.updateTask(taskId, data, machineDayOf(new Date()));
 
         // `is_recurring` is immutable above, so the two sides always agree on the task's kind and
         // only these two fields can have moved.
@@ -96,7 +96,7 @@ export class TaskService {
         const dates = generates ? getDates(task.recurrence as string, from, to) : [];
 
         if (dates.length > 0) {
-            await TaskInstanceRepository.createInstances(task.task_id, dates);
+            await TaskInstanceRepository.createInstances({ taskId: task.task_id, assignedTo: task.assigned_to }, dates);
         }
 
         await TaskService.pruneSurplus(task.task_id, dates, from);
@@ -159,11 +159,11 @@ export class TaskService {
                 continue;
             }
 
-            created += await TaskInstanceRepository.createInstances(task.task_id, dates);
+            created += await TaskInstanceRepository.createInstances({ taskId: task.task_id, assignedTo: task.assigned_to }, dates);
             deleted += await TaskService.pruneSurplus(task.task_id, dates, from);
         }
 
-        deleted += await TaskInstanceRepository.deleteCancelledPendingInstances();
+        deleted += await TaskInstanceRepository.deleteCancelledPendingInstances(from);
 
         return { tasks: tasks.length, created, deleted };
     }

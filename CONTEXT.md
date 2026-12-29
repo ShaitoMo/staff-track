@@ -83,7 +83,7 @@ A definition of work to be done — one-off or recurring — assigned either to 
 _Avoid_: To-do
 
 **Task Instance**:
-One dated occurrence of a Task, with its own status lifecycle (pending → completed → verified/rejected) and a required photo on completion.
+One dated occurrence of a Task, with its own status lifecycle (pending → completed → verified/rejected) and a required photo on completion. It keeps the User it was for: reassigning the Task moves only the work still to be done, so a missed day stays with whoever missed it.
 _Avoid_: Occurrence, Checklist item
 
 ### Attendance

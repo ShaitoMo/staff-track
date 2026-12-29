@@ -60,8 +60,8 @@ describe('buildWhere — cancellation', () => {
         // two separate ORs, ANDed: the cancellation rule, and who the instance is for
         expect(where.OR).toEqual(CANCELLATION_OR);
         expect(assignmentArms(where)).toEqual([
-            { task: { assignedTo: 7 } },
-            { task: { assignedRoleId: 2, branchId: { in: [1, 4] } }, ...missedBefore(SINCE) },
+            { assignedTo: 7 },
+            { assignedTo: null, task: { assignedRoleId: 2, branchId: { in: [1, 4] } }, ...missedBefore(SINCE) },
         ]);
     });
 });
@@ -123,7 +123,7 @@ describe('buildWhere — filters', () => {
 
         // each role keeps its own start day: a newer role doesn't pull in its older missed work
         expect(cashierArm.NOT).toEqual(missedBefore(SINCE).NOT);
-        expect(cleanerArm).toEqual({ task: { assignedRoleId: 5, branchId: { in: [1] } }, ...missedBefore(cleanerSince) });
+        expect(cleanerArm).toEqual({ assignedTo: null, task: { assignedRoleId: 5, branchId: { in: [1] } }, ...missedBefore(cleanerSince) });
     });
 
     it('keeps overdue one-off work and finished work from before the role, so neither loses its last owner', () => {
@@ -156,8 +156,8 @@ describe('buildWhere — filters', () => {
 
         expect(where.task).toEqual({ branchId: 3 });
         expect(assignmentArms(where)).toEqual([
-            { task: { assignedTo: 7 } },
-            { task: { assignedRoleId: 2, branchId: { in: [3] } }, ...missedBefore(SINCE) },
+            { assignedTo: 7 },
+            { assignedTo: null, task: { assignedRoleId: 2, branchId: { in: [3] } }, ...missedBefore(SINCE) },
         ]);
     });
 });
@@ -180,10 +180,11 @@ describe('completeInstance and reviewInstance — conditional writes', () => {
                     reviewedAt: null,
                     completer: { name: 'Bob' },
                     reviewer: null,
+                    assignee: { userId: 5, name: 'Bob', isActive: true },
                     media: [],
                     task: {
                         taskId: 1, title: 'T', description: null, branchId: 1, assignedTo: null,
-                        assignedRoleId: 3, recurrence: null, branch: { name: 'Main', nameAr: null }, assignee: null,
+                        assignedRoleId: 3, recurrence: null, branch: { name: 'Main', nameAr: null }, assignee: { userId: 8, name: 'Sara', isActive: true },
                         branchSectionId: null, guideFolderId: null, branchSection: null, guideFolder: null,
                     },
                 }),
@@ -220,6 +221,12 @@ describe('completeInstance and reviewInstance — conditional writes', () => {
         expect(view.completed_by_name).toBe('Bob');
     });
 
+    it('names who that day was assigned to, not who the task has moved to since', async () => {
+        fakeTransaction(1);
+
+        expect((await complete()).assignee).toEqual({ user_id: 5, name: 'Bob', active: true });
+    });
+
     it('refuses a completion that lost the race, and writes no media row', async () => {
         const tx = fakeTransaction(0, TaskStatus.completed);
 
@@ -244,6 +251,44 @@ describe('completeInstance and reviewInstance — conditional writes', () => {
             name: 'InvalidStatusTransitionError',
             from: TaskStatus.rejected,
             to: TaskStatus.verified,
+        });
+    });
+});
+
+describe('history of a reassigned or stopped task', () => {
+    const TODAY = new Date('2026-12-29T00:00:00Z');
+    const updateMany = jest.fn();
+    const deleteMany = jest.fn();
+
+    beforeEach(() => {
+        updateMany.mockReset().mockResolvedValue({ count: 0 });
+        deleteMany.mockReset().mockResolvedValue({ count: 0 });
+        (db as unknown as { taskInstance: unknown }).taskInstance = { updateMany, deleteMany };
+    });
+
+    it("moves only a repeating task's unfinished copies from today on, so past misses stay put", async () => {
+        await TaskInstanceRepository.reassignPendingInstances({ taskId: 1, isRecurring: true, assignedTo: 9 }, TODAY);
+
+        expect(updateMany).toHaveBeenCalledWith({
+            where: { taskId: 1, status: TaskStatus.pending, dueDate: { gte: TODAY } },
+            data: { assignedTo: 9 },
+        });
+    });
+
+    it('moves an unfinished one-off whatever its due date, since it can still be done', async () => {
+        await TaskInstanceRepository.reassignPendingInstances({ taskId: 1, isRecurring: false, assignedTo: 9 }, TODAY);
+
+        expect(updateMany).toHaveBeenCalledWith({
+            where: { taskId: 1, status: TaskStatus.pending },
+            data: { assignedTo: 9 },
+        });
+    });
+
+    it("keeps a stopped task's past misses, deleting only copies due from today on", async () => {
+        await TaskInstanceRepository.deleteCancelledPendingInstances(TODAY);
+
+        expect(deleteMany).toHaveBeenCalledWith({
+            where: { status: TaskStatus.pending, dueDate: { gte: TODAY }, task: { isRecurring: true, active: false } },
         });
     });
 });

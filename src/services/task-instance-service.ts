@@ -213,7 +213,8 @@ export class TaskInstanceService {
         instance: InstanceForWrite,
         completedBy: number,
     ): Promise<void> {
-        const { assignedTo, assignedRoleId, branchId, active } = instance.task;
+        const { assignedTo } = instance;
+        const { assignedRoleId, branchId, active } = instance.task;
 
         if (!active) {
             throw new InactiveTaskError();

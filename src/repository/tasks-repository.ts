@@ -39,7 +39,7 @@ export class TasksRepository {
                     },
                 });
 
-                await TaskInstanceRepository.createInstances(task.taskId, dueDates, tx);
+                await TaskInstanceRepository.createInstances(task, dueDates, tx);
 
                 return TasksRepository.toTask(task);
             });
@@ -75,24 +75,31 @@ export class TasksRepository {
         return view;
     }
 
-    static async updateTask(taskId: number, data: UpdateTaskInput): Promise<Task> {
+    /** `today` is where a reassignment starts: instances due before it keep who they were for. */
+    static async updateTask(taskId: number, data: UpdateTaskInput, today: Date): Promise<Task> {
         try {
-            const task = await db.task.update({
-                where: { taskId },
-                data: {
-                    title: data.title,
-                    titleAr: data.title_ar,
-                    description: data.description,
-                    descriptionAr: data.description_ar,
-                    assignedTo: data.assigned_to,
-                    assignedRoleId: data.assigned_role_id,
-                    isRecurring: data.is_recurring,
-                    recurrence: data.recurrence,
-                    active: data.active,
-                },
-            });
+            return await db.$transaction(async (tx) => {
+                const task = await tx.task.update({
+                    where: { taskId },
+                    data: {
+                        title: data.title,
+                        titleAr: data.title_ar,
+                        description: data.description,
+                        descriptionAr: data.description_ar,
+                        assignedTo: data.assigned_to,
+                        assignedRoleId: data.assigned_role_id,
+                        isRecurring: data.is_recurring,
+                        recurrence: data.recurrence,
+                        active: data.active,
+                    },
+                });
 
-            return TasksRepository.toTask(task);
+                if (data.assigned_to !== undefined) {
+                    await TaskInstanceRepository.reassignPendingInstances(task, today, tx);
+                }
+
+                return TasksRepository.toTask(task);
+            });
         } catch (error: unknown) {
             if (error instanceof Prisma.PrismaClientKnownRequestError) {
                 if (error.code === 'P2025') {
@@ -112,7 +119,7 @@ export class TasksRepository {
 
         return tasks.map((task) => ({
             ...TasksRepository.toTask(task),
-            assignee: toAssigneeView(task),
+            assignee: toAssigneeView(task.assignee),
             reference: toReferenceView(task, foldersOff),
         }));
     }
