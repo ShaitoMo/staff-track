@@ -7,8 +7,8 @@ import { assigneeSelect, offPathFoldersOf, taskLinksSelect, toAssigneeView, toRe
 
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
- * so 'this user's instances' is the union of both: tasks addressed to them personally, plus
- * tasks addressed to any role they hold at a branch they actually work at. A repeating task's
+ * so 'this user's instances' is the union of both: instances that were for them personally, plus
+ * those of tasks addressed to any role they hold at a branch they actually work at. A repeating task's
  * copies missed before they got the role are left out: that Missed list isn't theirs. An overdue
  * one-off still is (it can still be done, and may have nobody else), and so is finished work.
  */

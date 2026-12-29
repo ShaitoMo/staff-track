@@ -127,6 +127,12 @@ describe('requireTaskInstanceAccess', () => {
         await expect(requireTaskInstanceAccess(staff(), instance({ roleId: 3 }))).resolves.toBeUndefined()
     })
 
+    it("blocks a role holder from a day that was one person's before the task moved to the role", async () => {
+        mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [3], isActive: true })
+
+        await expect(requireTaskInstanceAccess(staff(), instance({ assigneeId: 42, roleId: 3 }))).rejects.toThrow(ForbiddenError)
+    })
+
     it('blocks a user holding a different role', async () => {
         mockedGetUserById.mockResolvedValue({ userId: 7, roleIds: [4], isActive: true })
 

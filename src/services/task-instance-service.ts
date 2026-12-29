@@ -205,7 +205,7 @@ export class TaskInstanceService {
     }
 
     /**
-     * A task targets a named person or a whole role: person → only they may complete it; role →
+     * An instance is for a named person or, through its task, a whole role: person → only they may complete it; role →
      * an active holder at the task's branch may. A deactivated task accepts no completions — the
      * read filter hides its pending instances, but hiding isn't enforcing against a stale id.
      */
