@@ -14,17 +14,17 @@ const row = (overrides: Partial<TaskLinksRow> = {}): TaskLinksRow => ({
 
 describe('toAssigneeView', () => {
     it('marks an active named assignee active', () => {
-        expect(toAssigneeView(row())).toEqual({ user_id: 7, name: 'Rami', active: true });
+        expect(toAssigneeView(row().assignee)).toEqual({ user_id: 7, name: 'Rami', active: true });
     });
 
     it('marks a deactivated assignee inactive', () => {
         const assignee = { userId: 7, name: 'Rami', isActive: false };
 
-        expect(toAssigneeView(row({ assignee }))).toEqual({ user_id: 7, name: 'Rami', active: false });
+        expect(toAssigneeView(row({ assignee }).assignee)).toEqual({ user_id: 7, name: 'Rami', active: false });
     });
 
     it('is null for a task aimed at a role', () => {
-        expect(toAssigneeView(row({ assignee: null }))).toBeNull();
+        expect(toAssigneeView(row({ assignee: null }).assignee)).toBeNull();
     });
 });
 

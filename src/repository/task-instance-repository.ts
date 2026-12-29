@@ -3,12 +3,12 @@ import { db } from '@/lib/db';
 import { InvalidStatusTransitionError } from '@/exceptions/invalid-status-transition-error';
 import { toDateOnlyString } from '@/types/date-only';
 import { TaskInstanceDetailView, TaskInstanceListView } from '@/types/task-instance';
-import { offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } from '@/repository/task-links';
+import { assigneeSelect, offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } from '@/repository/task-links';
 
 /**
  * Which instances a given worker may see. A task targets either a named person or a whole role,
- * so 'this user's instances' is the union of both: tasks addressed to them personally, plus
- * tasks addressed to any role they hold at a branch they actually work at. A repeating task's
+ * so 'this user's instances' is the union of both: instances that were for them personally, plus
+ * those of tasks addressed to any role they hold at a branch they actually work at. A repeating task's
  * copies missed before they got the role are left out: that Missed list isn't theirs. An overdue
  * one-off still is (it can still be done, and may have nobody else), and so is finished work.
  */
@@ -49,6 +49,7 @@ const instanceInclude = {
             ...taskLinksSelect,
         },
     },
+    assignee: assigneeSelect,
     completer: { select: { name: true } },
     reviewer: { select: { name: true } },
     media: { orderBy: { serverTimestamp: 'desc' } },
@@ -87,11 +88,11 @@ export class TaskInstanceRepository {
                 instanceId: true,
                 status: true,
                 completedBy: true,
+                assignedTo: true,
                 task: {
                     select: {
                         taskId: true,
                         branchId: true,
-                        assignedTo: true,
                         assignedRoleId: true,
                         active: true,
                     },
@@ -188,7 +189,7 @@ export class TaskInstanceRepository {
      * how many rows were new.
      */
     static async createInstances(
-        taskId: number,
+        { taskId, assignedTo }: { taskId: number; assignedTo: number | null },
         dueDates: Date[],
         client: Prisma.TransactionClient = db,
     ): Promise<number> {
@@ -197,11 +198,27 @@ export class TaskInstanceRepository {
         }
 
         const result = await client.taskInstance.createMany({
-            data: dueDates.map((dueDate) => ({ taskId, dueDate })),
+            data: dueDates.map((dueDate) => ({ taskId, assignedTo, dueDate })),
             skipDuplicates: true,
         });
 
         return result.count;
+    }
+
+    /**
+     * Hands a reassigned task's outstanding work to its new target. A recurring task's copies from
+     * before `today` are misses that stay with whoever they were for; a one-off moves whatever its
+     * due date, since it can still be done.
+     */
+    static async reassignPendingInstances(
+        { taskId, isRecurring, assignedTo }: { taskId: number; isRecurring: boolean; assignedTo: number | null },
+        today: Date,
+        client: Prisma.TransactionClient = db,
+    ): Promise<void> {
+        await client.taskInstance.updateMany({
+            where: { taskId, status: TaskStatus.pending, ...(isRecurring ? { dueDate: { gte: today } } : {}) },
+            data: { assignedTo },
+        });
     }
 
     /**
@@ -211,12 +228,14 @@ export class TaskInstanceRepository {
      * deleting is safe because the insert pass regenerates the window on reactivation, but a
      * one-off's single instance is never recreated, so deleting it would strand the task with none.
      * One-off cancellation instead relies on the inactive-gated read filter and completion guard.
+     * Rows before `from` were missed before the task was stopped, and stay as that record.
      * Returns how many rows were removed.
      */
-    static async deleteCancelledPendingInstances(): Promise<number> {
+    static async deleteCancelledPendingInstances(from: Date): Promise<number> {
         const result = await db.taskInstance.deleteMany({
             where: {
                 status: TaskStatus.pending,
+                dueDate: { gte: from },
                 task: { isRecurring: true, active: false },
             },
         });
@@ -269,8 +288,10 @@ export class TaskInstanceRepository {
         const assignment: Prisma.TaskInstanceWhereInput[] = assignedToUser
             ? [{
                 OR: [
-                    { task: { assignedTo: assignedToUser.userId } },
+                    { assignedTo: assignedToUser.userId },
                     ...assignedToUser.roles.map(({ roleId, since }) => ({
+                        // a day that was one person's stays theirs after the task moves to a role
+                        assignedTo: null,
                         task: { assignedRoleId: roleId, branchId: { in: assignedToUser.branchIds } },
                         // what splitMissed (lib/staff-home.ts) calls missed, from before this role was theirs
                         NOT: { status: TaskStatus.pending, dueDate: { lt: since }, task: { recurrence: { not: null } } },
@@ -335,7 +356,7 @@ export class TaskInstanceRepository {
                 recurrence: instance.task.recurrence,
                 reference: toReferenceView(instance.task, foldersOff),
             },
-            assignee: toAssigneeView(instance.task),
+            assignee: toAssigneeView(instance.assignee),
             media: instance.media.map((media) => ({
                 media_id: media.mediaId,
                 file_path: media.filePath,

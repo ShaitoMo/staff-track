@@ -87,6 +87,7 @@ model User {
   importBatches          ImportBatch[]
   tasksAssigned          Task[]         @relation("TaskAssignee")
   tasksCreated           Task[]         @relation("TaskAssigner")
+  taskInstancesAssigned  TaskInstance[] @relation("TaskInstanceAssignee")
   taskInstancesCompleted TaskInstance[] @relation("TaskCompleter")
   taskInstancesReviewed  TaskInstance[] @relation("TaskReviewer")
   media                  Media[]
@@ -331,8 +332,9 @@ model Task {
   recurrence     String?    @db.VarChar // 'daily', 'weekly:mon,wed'; NULL if one-off
   // "generates new instances and accepts new completions", NOT "exists". Flipping this to false
   // cancels the task's outstanding work: pending rows drop out of the daily list and completion
-  // is refused (409). For a recurring task the daily job also deletes those pending rows, since
-  // it can regenerate them if the task is switched back on; a one-off's instance is kept and
+  // is refused (409). For a recurring task the daily job also deletes the pending rows due
+  // from that day on, since it can regenerate them if the task is switched back on (earlier ones
+  // are misses, and stay on record); a one-off's instance is kept and
   // merely hidden, because nothing would ever recreate it. Instances already completed stay
   // visible and stay reviewable — the record of work that did happen is never rewritten.
   active         Boolean    @default(true)
@@ -360,6 +362,9 @@ model TaskInstance {
   instanceId  Int        @id @default(autoincrement()) @map("instance_id")
   taskId      Int        @map("task_id")
   dueDate     DateTime   @map("due_date") @db.Date
+  // who this day was for: copied from the task, and left alone on past days when the task is
+  // reassigned, so a miss stays with the person who missed it. NULL when it was for a role.
+  assignedTo  Int?       @map("assigned_to")
   status      TaskStatus @default(pending)
   completedBy Int?       @map("completed_by")
   completedAt DateTime?  @map("completed_at") @db.Timestamptz
@@ -368,6 +373,7 @@ model TaskInstance {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
 
   task      Task  @relation(fields: [taskId], references: [taskId])
+  assignee  User? @relation("TaskInstanceAssignee", fields: [assignedTo], references: [userId])
   completer User? @relation("TaskCompleter", fields: [completedBy], references: [userId])
   reviewer  User? @relation("TaskReviewer", fields: [reviewedBy], references: [userId])
 
@@ -377,6 +383,7 @@ model TaskInstance {
   // ON CONFLICT DO NOTHING, so generation is idempotent: the daily top-up job
   // re-inserts the same 14-day window every run and this absorbs the overlap.
   @@unique([taskId, dueDate])
+  @@index([assignedTo, dueDate])
   @@map("task_instances")
 }
 

@@ -4,12 +4,15 @@ import { GuideFolderRepository } from '@/repository/guide-folder-repository';
 import { localText } from '@/lib/bilingual';
 import type { TaskAssigneeView, TaskReferenceView } from '@/types/task';
 
+/** What an `assignee` shows, on a task and on each of its instances. */
+export const assigneeSelect = { select: { userId: true, name: true, isActive: true } } satisfies Prisma.UserDefaultArgs;
+
 /**
  * Who and what a task points at, selected the same way by the task and task-instance reads so
  * their `assignee` / `reference` shapes, and what `active` means in them, cannot drift apart.
  */
 export const taskLinksInclude = {
-    assignee: { select: { userId: true, name: true, isActive: true } },
+    assignee: assigneeSelect,
     branchSection: { select: { isActive: true, sectionType: { select: { name: true, nameAr: true } } } },
     guideFolder: { select: { name: true, nameAr: true } },
 } satisfies Prisma.TaskInclude;
@@ -23,12 +26,12 @@ export const taskLinksSelect = {
 
 export type TaskLinksRow = Prisma.TaskGetPayload<{ select: typeof taskLinksSelect }>;
 
-export function toAssigneeView(task: TaskLinksRow): TaskAssigneeView | null {
-    if (task.assignee === null) {
+export function toAssigneeView(assignee: TaskLinksRow['assignee']): TaskAssigneeView | null {
+    if (assignee === null) {
         return null;
     }
 
-    return { user_id: task.assignee.userId, name: task.assignee.name, active: task.assignee.isActive };
+    return { user_id: assignee.userId, name: assignee.name, active: assignee.isActive };
 }
 
 /** `foldersOffPath`: folders that are off themselves or sit below one that is (see offPathFoldersOf). */

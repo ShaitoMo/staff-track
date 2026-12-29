@@ -118,7 +118,7 @@ export async function requireTaskInstanceAccess(user: AccessTokenPayload, instan
 
     const { assigned_role_id: roleId, branch_id: branchId } = instance.task
 
-    if (roleId !== null && user.branchIds.includes(branchId)) {
+    if (instance.assignee === null && roleId !== null && user.branchIds.includes(branchId)) {
         const caller = await UserService.getUserById(user.userId)
 
         if (caller?.isActive && caller.roleIds.includes(roleId)) {

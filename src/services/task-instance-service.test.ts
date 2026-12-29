@@ -70,10 +70,10 @@ function instance(task: {
         instanceId: 1,
         status: TaskStatus.pending,
         completedBy: null,
+        assignedTo: task.assignedTo ?? null,
         task: {
             taskId: 10,
             branchId: BRANCH,
-            assignedTo: task.assignedTo ?? null,
             assignedRoleId: task.assignedRoleId ?? null,
             active: task.active ?? true,
         },

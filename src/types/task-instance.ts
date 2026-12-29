@@ -122,7 +122,7 @@ interface TaskInstanceBase {
         /** The shelf-guide level showing how it should look: a section's root (folder_id null) or a folder in it. */
         reference: TaskReferenceView | null;
     };
-    /** Named person the task targets; null when it targets a whole role. */
+    /** Named person this day was for, who may differ from the task's own `assigned_to` once it's reassigned; null when it was for a whole role. */
     assignee: TaskAssigneeView | null;
 }
 

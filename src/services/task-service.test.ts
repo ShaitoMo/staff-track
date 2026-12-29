@@ -154,7 +154,7 @@ describe('updateTask — rule edits on a recurring task still go through', () =>
         ).resolves.toMatchObject({ recurrence: 'weekly:mon' });
 
         // the new rule is inserted and the rows it no longer covers are looked up for pruning
-        expect(createInstances).toHaveBeenCalledWith(TASK_ID, expect.any(Array));
+        expect(createInstances).toHaveBeenCalledWith({ taskId: TASK_ID, assignedTo: stored.assigned_to }, expect.any(Array));
         expect(getPendingInstancesFrom).toHaveBeenCalledWith(TASK_ID, expect.any(Date));
     });
 
