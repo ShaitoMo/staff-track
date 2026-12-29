@@ -29,7 +29,7 @@ export const attendance: typeof en = {
     statusCount: (n, label) => `${n} ${label}`,
     rows: {
         late: (minutes) => `متأخر ${minutes} د`,
-        leftEarly: (minutes) => `غادر قبل ${minutes} د`,
+        leftEarly: (minutes) => `غادر مبكرًا بـ ${minutes} د`,
         unknownUser: (id) => `مستخدم ${id}`,
     },
     noClockData: "لا توجد بصمات مسجّلة من جهاز البصمة في هذا الفرع بعد.",

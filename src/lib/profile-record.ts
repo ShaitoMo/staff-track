@@ -38,14 +38,23 @@ const isOverdue = ({ kind, daysLate }: TaskOutcome) => kind === 'missed' || kind
 
 export const isTaskProblem = (outcome: TaskOutcome) => isOverdue(outcome) || outcome.kind === 'declined';
 
-/** Self-reported work is left out of on time and due: someone reporting their own work would raise their own figure. */
-export function taskFigures(tasks: TaskRecordView[], today: string): { onTime: number; due: number; overdue: number } {
+export interface TaskFigures {
+    onTime: number;
+    due: number;
+    /** Out of `due`: neither on time nor, unless it was also sent late, overdue. */
+    declined: number;
+    overdue: number;
+}
+
+/** Self-reported work is left out of on time, declined and due: someone reporting their own work would raise their own figure. */
+export function taskFigures(tasks: TaskRecordView[], today: string): TaskFigures {
     const outcomes = tasks.map((task) => ({ selfReported: task.selfReported, outcome: taskOutcome(task, today) }));
     const due = outcomes.filter(({ selfReported, outcome }) => !selfReported && outcome.kind !== 'not_done_yet');
 
     return {
         onTime: due.filter(({ outcome }) => outcome.kind === 'on_time').length,
         due: due.length,
+        declined: due.filter(({ outcome }) => outcome.kind === 'declined').length,
         overdue: outcomes.filter(({ outcome }) => isOverdue(outcome)).length,
     };
 }
@@ -59,11 +68,12 @@ export interface AttendanceFigures {
     leftEarly: number;
     earlyMinutes: number;
     noShows: number;
-    /** Missing a punch, or its clock data isn't in yet: never counted as a no-show. */
-    unsettled: number;
+    /** Neither of these two is ever counted as a no-show: a punch is missing, or the clock data isn't in yet. */
+    missingPunch: number;
+    notImported: number;
 }
 
-const UNSETTLED: AttendanceStatus[] = ['missing_clock_in', 'missing_clock_out', 'not_imported'];
+const MISSING_PUNCH: AttendanceStatus[] = ['missing_clock_in', 'missing_clock_out'];
 
 /** `rows` are `report` built for display: they know which shifts can't be judged yet, the report has the minutes. */
 export function attendanceFigures(rows: AttendanceRow[], report: ScheduleVsActualRow[]): AttendanceFigures {
@@ -77,11 +87,12 @@ export function attendanceFigures(rows: AttendanceRow[], report: ScheduleVsActua
         leftEarly: leftEarly.length,
         earlyMinutes: leftEarly.reduce((total, row) => total + (row.early_leave_minutes ?? 0), 0),
         noShows: rows.filter((row) => row.status === 'no_show').length,
-        unsettled: rows.filter((row) => UNSETTLED.includes(row.status)).length,
+        missingPunch: rows.filter((row) => MISSING_PUNCH.includes(row.status)).length,
+        notImported: rows.filter((row) => row.status === 'not_imported').length,
     };
 }
 
-const PROBLEMS: AttendanceStatus[] = ['no_show', 'missing_clock_in', 'missing_clock_out'];
+const PROBLEMS: AttendanceStatus[] = ['no_show', ...MISSING_PUNCH];
 
 export const isAttendanceProblem = (row: AttendanceRow) => row.isLate || row.leftEarly || PROBLEMS.includes(row.status);
 

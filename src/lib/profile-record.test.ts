@@ -50,11 +50,11 @@ describe('taskFigures', () => {
             pending({ dueDate: '2026-12-30' }), // not due yet
         ]
 
-        expect(taskFigures(rows, TODAY)).toEqual({ onTime: 1, due: 5, overdue: 3 })
+        expect(taskFigures(rows, TODAY)).toEqual({ onTime: 1, due: 5, declined: 1, overdue: 3 })
     })
 
     it("leaves work people reported themselves out of the on-time figure", () => {
-        expect(taskFigures([task(), task({ selfReported: true })], TODAY)).toEqual({ onTime: 1, due: 1, overdue: 0 })
+        expect(taskFigures([task(), task({ selfReported: true }), task({ selfReported: true, status: 'rejected' })], TODAY)).toEqual({ onTime: 1, due: 1, declined: 0, overdue: 0 })
     })
 
     it('counts work declined after being sent late as overdue', () => {
@@ -90,7 +90,7 @@ describe('attendanceFigures', () => {
 
     it('adds up arriving late and leaving early separately, and never calls missing data a no-show', () => {
         expect(attendanceFigures(rows, report)).toEqual({
-            worked: 4, late: 3, lateMinutes: 45, leftEarly: 1, earlyMinutes: 30, noShows: 1, unsettled: 2,
+            worked: 4, late: 3, lateMinutes: 45, leftEarly: 1, earlyMinutes: 30, noShows: 1, missingPunch: 1, notImported: 1,
         })
     })
 

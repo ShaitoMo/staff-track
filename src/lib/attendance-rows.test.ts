@@ -188,11 +188,29 @@ describe('buildAttendanceRows past the latest clock reading', () => {
         expect(only.fix).toBeNull();
     });
 
-    it('judges every shift as before for a branch with no clock data or none known', () => {
-        const shifts = [row({ shift_date: '2026-01-13' })];
+    it('calls nobody absent at a branch that has never had clock data', () => {
+        const [missed, ahead] = buildAttendanceRows(
+            [row({ shift_id: 1, shift_date: '2026-01-13' }), row({ shift_id: 2, shift_date: '2026-01-15' })],
+            [],
+            { now, latestPunches: new Map([[1, null]]) },
+        );
 
-        expect(buildAttendanceRows(shifts, [], { now, latestPunches: new Map([[1, null]]) })[0].status).toBe('no_show');
-        expect(buildAttendanceRows(shifts, [], { now })[0].status).toBe('no_show');
+        expect([missed.status, ahead.status]).toEqual(['not_imported', 'upcoming']);
+    });
+
+    it('still offers a fix there for a hand-entered punch with no clock-out', () => {
+        const [only] = buildAttendanceRows(
+            [row({ shift_date: '2026-01-13', flag: 'missing_clock_out', incomplete_attendance_id: 7 })],
+            [],
+            { now, latestPunches: new Map([[1, null]]) },
+        );
+
+        expect(only.status).toBe('missing_clock_out');
+        expect(only.fix).toEqual({ attendanceId: 7, end: 'clock_out' });
+    });
+
+    it("judges every shift when how far the branch's data goes isn't known", () => {
+        expect(buildAttendanceRows([row({ shift_date: '2026-01-13' })], [], { now })[0].status).toBe('no_show');
     });
 });
 

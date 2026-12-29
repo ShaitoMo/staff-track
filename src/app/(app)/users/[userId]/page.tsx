@@ -22,8 +22,12 @@ import { Role } from "@/types/role";
 import { SafeUser } from "@/types/user";
 import { UserBranch } from "@/types/user-branch";
 
-export async function generateMetadata(): Promise<Metadata> {
-    return { title: (await getDictionary()).profile.title };
+/** The person's name, as the page's h1; "Profile" when they can't be shown. */
+export async function generateMetadata({ params }: { params: Promise<{ userId: string }> }): Promise<Metadata> {
+    const [{ userId }, t] = await Promise.all([params, getDictionary()]);
+    const user = /^\d+$/.test(userId) ? await fetchApi<SafeUser>(`/api/users/${userId}`).catch(() => null) : null;
+
+    return { title: user?.name ?? t.profile.title };
 }
 
 /** One person: who they are, then a month of their attendance and tasks. For owners and managers. */

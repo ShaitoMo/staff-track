@@ -73,7 +73,7 @@ export async function TaskRecord({
                             <OutcomeBadge outcome={row.outcome} t={t} />
                         </div>
                         {row.task.photoMediaId !== null ? (
-                            <PhotoLink mediaId={row.task.photoMediaId} item={photoItem(row)} className="w-fit py-1 text-sm text-primary hover:underline" />
+                            <PhotoLink mediaId={row.task.photoMediaId} item={photoItem(row)} className="inline-flex w-fit items-center py-1 text-sm text-primary hover:underline [@media(pointer:coarse)]:min-h-11" />
                         ) : null}
                     </li>
                 ))}
@@ -95,7 +95,7 @@ export async function TaskRecord({
                                 <TableCell>{formatDay(row.task.dueDate, locale)}</TableCell>
                                 <TableCell className="whitespace-normal">{name(row)}</TableCell>
                                 <TableCell><OutcomeBadge outcome={row.outcome} t={t} /></TableCell>
-                                <TableCell>{row.task.photoMediaId !== null ? <PhotoLink mediaId={row.task.photoMediaId} item={photoItem(row)} /> : "—"}</TableCell>
+                                <TableCell>{row.task.photoMediaId !== null ? <PhotoLink mediaId={row.task.photoMediaId} item={photoItem(row)} className="inline-block py-1 text-xs text-primary hover:underline" /> : "—"}</TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
