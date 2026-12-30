@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { InvalidStatusTransitionError } from '@/exceptions/invalid-status-transition-error';
 import { toDateOnlyString } from '@/types/date-only';
 import { TaskInstanceDetailView, TaskInstanceListView } from '@/types/task-instance';
+import { TaskRecordView } from '@/types/task-record';
 import { assigneeSelect, offPathFoldersOf, taskLinksSelect, toAssigneeView, toReferenceView } from '@/repository/task-links';
 
 /**
@@ -69,6 +70,57 @@ export class TaskInstanceRepository {
         const views = await TaskInstanceRepository.toViews(instances);
 
         return views.map(({ media, ...rest }) => ({ ...rest, latest_photo: media[0] ?? null }));
+    }
+
+    /**
+     * One person's record of the tasks due from `from` to `to`, newest first (see TaskRecordView).
+     * A stopped routine's missed days still count; a one-off called off before it was done doesn't.
+     */
+    static async getTaskRecord(userId: number, from: Date, to: Date): Promise<TaskRecordView[]> {
+        const instances = await db.taskInstance.findMany({
+            where: {
+                dueDate: { gte: from, lte: to },
+                AND: [
+                    { OR: [{ assignedTo: userId }, { assignedTo: null, completedBy: userId }] },
+                    { OR: [{ status: { not: TaskStatus.pending } }, { task: { active: true } }, { task: { isRecurring: true } }] },
+                ],
+            },
+            select: {
+                instanceId: true,
+                taskId: true,
+                dueDate: true,
+                status: true,
+                completedAt: true,
+                task: {
+                    select: {
+                        title: true,
+                        titleAr: true,
+                        branchId: true,
+                        isRecurring: true,
+                        origin: true,
+                        branch: { select: { name: true, nameAr: true } },
+                    },
+                },
+                media: { select: { mediaId: true }, orderBy: { serverTimestamp: 'desc' }, take: 1 },
+            },
+            orderBy: [{ dueDate: 'desc' }, { instanceId: 'asc' }],
+        });
+
+        return instances.map(({ task, ...instance }) => ({
+            instanceId: instance.instanceId,
+            taskId: instance.taskId,
+            title: task.title,
+            titleAr: task.titleAr,
+            branchId: task.branchId,
+            branchName: task.branch.name,
+            branchNameAr: task.branch.nameAr,
+            dueDate: toDateOnlyString(instance.dueDate),
+            status: instance.status,
+            completedAt: instance.completedAt?.toISOString() ?? null,
+            recurring: task.isRecurring,
+            selfReported: task.origin === 'self',
+            photoMediaId: instance.media[0]?.mediaId ?? null,
+        }));
     }
 
     static async getTaskInstanceById(instanceId: number): Promise<TaskInstanceDetailView | null> {

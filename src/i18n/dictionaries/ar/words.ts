@@ -29,6 +29,8 @@ export const words: typeof en = {
     registers: "الصناديق",
     periods: "الفترات",
     tasks: "المهام",
+    task: "المهمة",
+    due: "الاستحقاق",
     schedule: "الجدول",
     attendance: "الحضور",
     shelfGuide: "دليل الرفوف",

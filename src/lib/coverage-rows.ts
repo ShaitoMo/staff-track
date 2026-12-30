@@ -57,6 +57,11 @@ export function formatWeekRange(weekStart: string, locale: Locale): string {
     return `${formatDayMonth(weekStart, locale)} – ${formatDayMonth(addDays(weekStart, DAYS_IN_WEEK - 1), locale)}`;
 }
 
+/** 'December 2026' ('كانون الأول 2026') for a 'YYYY-MM' month. */
+export function formatMonth(month: string, locale: Locale): string {
+    return new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00.000Z`));
+}
+
 /** The largest headcount the page accepts; far below the database's integer limit, well above any real shift. */
 export const MAX_REQUIRED_COUNT = 999;
 

@@ -46,7 +46,7 @@ export function groupByDay(rows: AttendanceRow[]): { date: string; rows: Attenda
     return days;
 }
 
-/** The newest clock reading per branch; a branch absent from the map is never judged stale. */
+/** The newest clock reading per branch: null if it never had one. A branch absent from the map is judged as if its data were complete. */
 export type LatestPunches = Map<number, Date | null>;
 
 /** 'Sun 11 Oct, 22:14' on the branch clock — how far a branch's clock data goes. */
@@ -175,7 +175,7 @@ export function buildAttendanceRows(
 
     return rows
         .map((row) => {
-            const status = statusOf(row, now, latestPunches.get(row.branch_id) ?? null);
+            const status = statusOf(row, now, latestPunches.get(row.branch_id));
 
             return {
                 shiftId: row.shift_id,
@@ -205,16 +205,17 @@ export function buildAttendanceRows(
 /**
  * A no-show only counts once the shift is over; before its end, no punch just means not here yet.
  * Past the branch's latest clock reading nothing is judged: a shift that started after it can't
- * have punches yet, and one that ended after it can't have its clock-out yet.
+ * have punches yet, and one that ended after it can't have its clock-out yet. A branch with no
+ * reading at all (`latestPunch` null) can't show anyone missed a shift.
  */
-function statusOf(row: ScheduleVsActualRow, now: Date, latestPunch: Date | null): AttendanceStatus {
-    const after = (time: string) => latestPunch !== null && scheduledInstant(row.shift_date, time) > latestPunch;
+function statusOf(row: ScheduleVsActualRow, now: Date, latestPunch: Date | null | undefined): AttendanceStatus {
+    const after = (time: string) => latestPunch instanceof Date && scheduledInstant(row.shift_date, time) > latestPunch;
 
     if (row.flag === "missing_clock_out") return after(row.scheduled_end) ? "not_imported" : row.flag;
     if (row.flag !== "no_show") return row.flag;
     if (scheduledInstant(row.shift_date, row.scheduled_start) > now) return "upcoming";
     if (scheduledInstant(row.shift_date, row.scheduled_end) > now) return "not_in_yet";
-    return after(row.scheduled_start) ? "not_imported" : "no_show";
+    return latestPunch === null || after(row.scheduled_start) ? "not_imported" : "no_show";
 }
 
 function fixFor(row: ScheduleVsActualRow): AttendanceRow["fix"] {

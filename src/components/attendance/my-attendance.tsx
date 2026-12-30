@@ -1,13 +1,12 @@
 import { AlertCircleIcon } from "lucide-react";
 import Link from "next/link";
-import { StatusBadge, StatusSummary } from "@/components/attendance/attendance-status";
+import { StatusSummary } from "@/components/attendance/attendance-status";
 import { MissedTime } from "@/components/attendance/missed-time";
 import { ShiftList } from "@/components/attendance/shift-list";
+import { ShiftTable } from "@/components/attendance/shift-table";
 import { TodayMark } from "@/components/layout/today-mark";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Dictionary } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
 import { getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
 import { fetchApi } from "@/lib/api-server";
@@ -20,7 +19,6 @@ import {
 } from "@/lib/attendance-rows";
 import { addDays, formatDay, formatWeekRange, mondayOf } from "@/lib/coverage-rows";
 import { todayDateString } from "@/lib/instance-rows";
-import { cn } from "@/lib/utils";
 import { AttendanceFreshnessView } from "@/types/attendance";
 import { ScheduleVsActualRow } from "@/types/schedule-vs-actual";
 
@@ -41,49 +39,6 @@ function RowNote({ row, t }: { row: AttendanceRow; t: Dictionary }) {
     }
 
     return note === null ? null : <p className="text-xs text-muted-foreground">{note}</p>;
-}
-
-/** Wider screens: the same rows as a table, scheduled and clocked times side by side. */
-function ShiftTable({ rows, today, range, t, locale }: { rows: AttendanceRow[]; today: string; range: string; t: Dictionary; locale: Locale }) {
-    return (
-        <div className="hidden overflow-x-auto rounded-lg border border-border bg-card md:block">
-            <Table>
-                <TableCaption className="sr-only">{t.attendance.yourShiftsCaption(range)}</TableCaption>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead scope="col">{t.attendance.dayHeading}</TableHead>
-                        <TableHead scope="col">{t.attendance.scheduled}</TableHead>
-                        <TableHead scope="col">{t.attendance.in}</TableHead>
-                        <TableHead scope="col">{t.attendance.out}</TableHead>
-                        <TableHead scope="col">{t.attendance.statusHeading}</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {rows.map((row) => (
-                        <TableRow key={row.shiftId} className={cn(row.shiftDate === today && "bg-muted")}>
-                            <TableCell>
-                                <span className="flex items-center gap-2">
-                                    {formatDay(row.shiftDate, locale)}
-                                    {row.shiftDate === today ? <TodayMark /> : null}
-                                </span>
-                            </TableCell>
-                            <TableCell className="font-mono tabular-nums"><bdi dir="ltr">{row.scheduled}</bdi></TableCell>
-                            <TableCell className="font-mono tabular-nums">{row.clockIn ?? "—"}</TableCell>
-                            <TableCell className="font-mono tabular-nums">{row.clockOut ?? "—"}</TableCell>
-                            <TableCell className="whitespace-normal">
-                                <div className="flex flex-col items-start gap-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <StatusBadge status={row.status} detail={row.detail} />
-                                    </div>
-                                    <RowNote row={row} t={t} />
-                                </div>
-                            </TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </div>
-    );
 }
 
 /**
@@ -138,6 +93,14 @@ export async function MyAttendance({ userId, branchIds, weekStart }: { userId: n
         );
     }
 
+    const lead = (row: AttendanceRow) => (
+        <>
+            {formatDay(row.shiftDate, locale)}
+            {row.shiftDate === today ? <TodayMark /> : null}
+        </>
+    );
+    const note = (row: AttendanceRow) => <RowNote row={row} t={t} />;
+
     // the oldest of their branches' data, since that is where shifts are still waiting
     const oldest = rows
         .filter((row) => row.status === "not_imported")
@@ -166,15 +129,10 @@ export async function MyAttendance({ userId, branchIds, weekStart }: { userId: n
                 <ShiftList
                     rows={rows}
                     today={today}
-                    lead={(row) => (
-                        <>
-                            {formatDay(row.shiftDate, locale)}
-                            {row.shiftDate === today ? <TodayMark /> : null}
-                        </>
-                    )}
-                    extra={(row) => <RowNote row={row} t={t} />}
+                    lead={lead}
+                    extra={note}
                 />
-                <ShiftTable rows={rows} today={today} range={range} t={t} locale={locale} />
+                <ShiftTable rows={rows} today={today} caption={t.attendance.yourShiftsCaption(range)} lead={lead} extra={note} />
             </section>
         </div>
     );
