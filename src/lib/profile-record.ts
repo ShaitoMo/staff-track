@@ -96,7 +96,43 @@ const PROBLEMS: AttendanceStatus[] = ['no_show', ...MISSING_PUNCH];
 
 export const isAttendanceProblem = (row: AttendanceRow) => row.isLate || row.leftEarly || PROBLEMS.includes(row.status);
 
+// ---------- One month ----------
+
+export interface MonthSummary {
+    /** Everything scheduled or due, judged or not. */
+    shifts: number;
+    tasks: number;
+    /** Whether any shift could be judged: without one, zero late shifts isn't a clean month. */
+    judged: boolean;
+    attendance: AttendanceFigures;
+    work: TaskFigures;
+}
+
+const UNJUDGED: AttendanceStatus[] = ['not_imported', 'not_in_yet', 'upcoming', ...MISSING_PUNCH];
+
+export function monthSummary(rows: AttendanceRow[], report: ScheduleVsActualRow[], tasks: TaskRecordView[], today: string): MonthSummary {
+    return {
+        shifts: rows.length,
+        tasks: tasks.length,
+        // a slip counts even while the shift's other punch is missing
+        judged: rows.some((row) => row.isLate || row.leftEarly || !UNJUDGED.includes(row.status)),
+        attendance: attendanceFigures(rows, report),
+        work: taskFigures(tasks, today),
+    };
+}
+
 // ---------- Months ----------
+
+const MONTHS_SHOWN = 6;
+
+/** The six months the past-months table covers, oldest first: up to this month, or the earlier six that hold `month`. */
+export function monthWindow(month: string, thisMonth: string): string[] {
+    const number = (value: string) => Number(value.slice(0, 4)) * 12 + Number(value.slice(5, 7));
+    const back = number(thisMonth) - number(month);
+    const end = back < 0 ? month : addMonths(thisMonth, -Math.floor(back / MONTHS_SHOWN) * MONTHS_SHOWN);
+
+    return Array.from({ length: MONTHS_SHOWN }, (_, index) => addMonths(end, index - MONTHS_SHOWN + 1));
+}
 
 /** The 'YYYY-MM' a `?month=` param asks for; anything else means the month `today` is in. */
 export function parseMonthParam(value: string | undefined, today: string): string {

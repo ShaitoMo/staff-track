@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { AccessMessage } from "@/components/layout/access-message";
-import { MonthBar } from "@/components/profile/month-bar";
 import { MonthRecord } from "@/components/profile/month-record";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { ProfileBand } from "@/components/profile/profile-band";
 import { Spinner } from "@/components/ui/spinner";
 import { getDictionary, getI18n } from "@/i18n/server";
 import { ApiError } from "@/lib/api-client";
@@ -14,9 +11,7 @@ import { parseMonthParam } from "@/lib/profile-record";
 import { todayDateString } from "@/lib/instance-rows";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { getSession } from "@/lib/session";
-import { TOUCH_HEIGHT } from "@/lib/touch";
 import { buildUserRows } from "@/lib/user-rows";
-import { cn } from "@/lib/utils";
 import { Branch } from "@/types/branch";
 import { Role } from "@/types/role";
 import { SafeUser } from "@/types/user";
@@ -82,42 +77,12 @@ export default async function ProfilePage({
     }, locale);
     const today = todayDateString();
     const month = parseMonthParam(monthParam, today);
-    const problemsOnly = show === "problems";
 
     return (
-        <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-3">
-                <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <h1 className="text-xl font-semibold"><bdi>{person.name}</bdi></h1>
-                        <Badge variant="outline" className={cn(!person.isActive && "border-dashed text-muted-foreground")}>
-                            {person.isActive ? t.setup.active : t.setup.inactive}
-                        </Badge>
-                    </div>
-                    <Link href={`/users/${userId}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), TOUCH_HEIGHT)}>
-                        {t.common.edit}
-                    </Link>
-                </div>
-                <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-                    <div>
-                        <dt className="text-xs font-medium text-muted-foreground">{t.profile.phone}</dt>
-                        <dd className="font-mono"><bdi dir="ltr">{person.phone}</bdi></dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs font-medium text-muted-foreground">{t.profile.roles}</dt>
-                        <dd className="capitalize"><bdi>{person.roleNames.join(t.common.listSeparator)}</bdi></dd>
-                    </div>
-                    <div>
-                        <dt className="text-xs font-medium text-muted-foreground">{t.profile.branches}</dt>
-                        <dd><bdi>{person.branchChips.join(t.common.listSeparator)}</bdi></dd>
-                    </div>
-                </dl>
-            </div>
-
-            <MonthBar basePath={`/users/${userId}`} month={month} thisMonth={today.slice(0, 7)} problemsOnly={problemsOnly} />
-            {/* keyed on the month alone: switching to problems only keeps the page on screen while it narrows */}
+        <div className="flex flex-col gap-5">
+            <ProfileBand person={person} />
+            {/* no key: another month or list keeps this one on screen until it has loaded, with a spinner on the pressed link */}
             <Suspense
-                key={month}
                 fallback={<div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner /> {t.attendance.loading}</div>}
             >
                 <MonthRecord
@@ -127,7 +92,7 @@ export default async function ProfilePage({
                     today={today}
                     branches={branches}
                     onlyBranchIds={session.role === MANAGER_ROLE ? session.branchIds : null}
-                    problemsOnly={problemsOnly}
+                    show={show === "attendance" || show === "tasks" ? show : "overview"}
                 />
             </Suspense>
         </div>
