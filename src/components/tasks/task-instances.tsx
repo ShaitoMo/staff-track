@@ -16,10 +16,14 @@ import type { TaskWire } from "@/types/task";
 import type { TaskInstanceListView } from "@/types/task-instance";
 
 /** Everything scoped to one day: streams in behind the page's Suspense boundary. */
-export async function TaskInstances({ date, branchId }: { date: string; branchId?: number }) {
+export async function TaskInstances({ date, branchId, onlyToReview = false }: { date: string; branchId?: number; onlyToReview?: boolean }) {
     const query = new URLSearchParams({ date });
     if (branchId !== undefined) {
         query.set("branch_id", String(branchId));
+    }
+
+    if (onlyToReview) {
+        query.set("status", "completed");
     }
 
     const { t, locale } = await getI18n();
@@ -46,6 +50,16 @@ export async function TaskInstances({ date, branchId }: { date: string; branchId
     }
 
     const rows = buildInstanceRows(instances, roles, session.userId, t.tasks, locale);
+
+    if (rows.length === 0 && onlyToReview) {
+        return (
+            <Empty>
+                <EmptyHeader>
+                    <EmptyTitle>{t.tasks.noneToReview}</EmptyTitle>
+                </EmptyHeader>
+            </Empty>
+        );
+    }
 
     if (rows.length === 0) {
         return <NoInstances date={date} branchId={branchId} />;

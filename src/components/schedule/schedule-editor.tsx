@@ -49,6 +49,7 @@ export function ScheduleEditor({
     users,
     shifts,
     legend,
+    openSlot,
     children,
 }: {
     branchId: number;
@@ -63,6 +64,7 @@ export function ScheduleEditor({
     /** The week as saved; the draft is laid over it. */
     shifts: ShiftView[];
     legend: React.ReactNode;
+    openSlot?: string;
     /** Shown between the coverage line and the grid. */
     children?: React.ReactNode;
 }) {
@@ -146,6 +148,7 @@ export function ScheduleEditor({
                 slots={view.slots}
                 disabled={saving}
                 edits={edits}
+                openSlot={openSlot}
             />
             {/* stays in reach at the foot of the screen however far down the grid the edit was made */}
             <div className="sticky bottom-0 z-20 flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-sm">

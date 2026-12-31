@@ -50,8 +50,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
     return (
         <div className="flex flex-col gap-6">
-            <h1 className="text-xl font-semibold">{t.dashboard.title}</h1>
-            <DayNav basePath="/" date={date} today={today} />
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                <h1 className="text-xl font-semibold">{t.dashboard.title}</h1>
+                <DayNav basePath="/" date={date} today={today} />
+            </div>
             <Suspense key={`${date}-${branch}`} fallback={loading(t)}>
                 <BranchesToday date={date} today={today} branchParam={branch} />
             </Suspense>
