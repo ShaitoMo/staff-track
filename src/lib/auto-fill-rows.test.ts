@@ -1,4 +1,4 @@
-import { countChanges, groupByDay, ProposalRow, shortReason, swapCandidates, toRows } from "@/lib/auto-fill-rows";
+import { countChanges, fillSlot, groupByDay, openCandidates, openSlots, ProposalRow, shortReason, swapCandidates, toRows } from "@/lib/auto-fill-rows";
 import type { ProposalEmployee } from "@/types/schedule-builder";
 import type { ShiftPeriodView } from "@/types/shift-period";
 
@@ -126,6 +126,41 @@ describe("countChanges", () => {
     it("counts removed and swapped rows", () => {
         expect(countChanges({ assignments }, toRows(assignments))).toBe(0);
         expect(countChanges({ assignments }, [{ ...row(0, 3) }])).toBe(2);
+    });
+});
+
+describe("editing open places", () => {
+    const assignments = [row(0, 1), row(1, 2)];
+    const place = { shiftDate: MON, periodId: 1, roleId: CASHIER };
+    const proposal = { assignments, unfilled: [{ ...place, missing: 1 }] };
+
+    it("adds a removed row's place to what the solver left short", () => {
+        const rows = toRows(assignments);
+        expect(openSlots(proposal, rows)).toEqual([{ ...place, missing: 1 }]);
+        expect(openSlots(proposal, rows.slice(1))).toEqual([{ ...place, missing: 2 }]);
+        expect(openSlots({ assignments, unfilled: [] }, rows)).toEqual([]);
+    });
+
+    it("counts putting the same person back as no change", () => {
+        const rows = fillSlot(proposal, toRows(assignments).slice(1), place, 1);
+        expect(rows).toEqual(toRows(assignments));
+        expect(countChanges(proposal, rows)).toBe(0);
+    });
+
+    it("counts someone else in a removed row's place as one change", () => {
+        expect(countChanges(proposal, fillSlot(proposal, toRows(assignments).slice(1), place, 3))).toBe(1);
+    });
+
+    it("gives a place the solver couldn't fill a new row, and closes it", () => {
+        const rows = fillSlot(proposal, toRows(assignments), place, 3);
+        expect(rows.at(-1)).toEqual({ ...place, id: 2, userId: 3 });
+        expect(countChanges(proposal, rows)).toBe(1);
+        expect(openSlots(proposal, rows)).toEqual([]);
+    });
+
+    it("offers only people in the role whom nothing blocks", () => {
+        const employees = [employee(1), employee(2, { roleIds: [STOCKER] }), employee(3, { busyDates: [MON] }), employee(4)];
+        expect(ids(openCandidates({ employees, maxShiftsPerWeek: 6 }, [row(0, 1)], place))).toEqual([4]);
     });
 });
 

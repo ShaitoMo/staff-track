@@ -5,7 +5,6 @@ import {
     indexWeek,
     rolesOnRegisters,
     slotKey,
-    slotsForClient,
     summarizeWeek,
     toOtherShifts,
     toStaff,
@@ -93,7 +92,7 @@ describe('indexWeek', () => {
             [till1],
         );
 
-        expect(slotsForClient(week)).toEqual({
+        expect(Object.fromEntries(week.slots)).toEqual({
             [slotKey(WEEK, morning.periodId)]: [
                 { shiftId: 2, userId: ali.userId, roleId: cashier.roleId, name: 'Ali', registerId: null, registerName: null },
                 { shiftId: 1, userId: sara.userId, roleId: cashier.roleId, name: 'Sara', registerId: till1.registerId, registerName: 'Till 1' },
@@ -252,20 +251,23 @@ describe('toOtherShifts / toStaff', () => {
 });
 
 describe('summarizeWeek', () => {
-    it('counts short role cells and the people missing across them', () => {
-        const shifts = [
-            shift(1, ali.userId, WEEK, morning.periodId, till1.registerId),
-            shift(2, sara.userId, WEEK, morning.periodId, till1.registerId),
-        ];
+    const shifts = [
+        shift(1, ali.userId, WEEK, morning.periodId, till1.registerId),
+        shift(2, sara.userId, WEEK, morning.periodId, till1.registerId),
+    ];
+    const rows = roleRows(shifts, [cashier], [morning], [requirement(cashier, morning, 3)], [till1]);
 
-        expect(summarizeWeek(roleRows(shifts, [cashier], [morning], [requirement(cashier, morning, 3)], [till1]))).toEqual({
-            // Monday is 2 of 3 (short 1); the other six days are 0 of 3 (short 3 each)
-            shortSlots: 7,
-            peopleShort: 1 + 6 * 3,
-        });
+    it('counts the people missing, split at today', () => {
+        // Monday is 2 of 3 (short 1); the other six days are 0 of 3 (short 3 each)
+        expect(summarizeWeek(rows, '2026-09-30')).toEqual({ wasShort: 1 + 3, stillNeeded: 5 * 3 });
+    });
+
+    it('counts a week ahead as all still needed, and a past one as all over', () => {
+        expect(summarizeWeek(rows, '2026-09-01')).toEqual({ wasShort: 0, stillNeeded: 19 });
+        expect(summarizeWeek(rows, '2026-10-30')).toEqual({ wasShort: 19, stillNeeded: 0 });
     });
 
     it('is all zeros for an empty grid', () => {
-        expect(summarizeWeek([])).toEqual({ shortSlots: 0, peopleShort: 0 });
+        expect(summarizeWeek([], WEEK)).toEqual({ wasShort: 0, stillNeeded: 0 });
     });
 });

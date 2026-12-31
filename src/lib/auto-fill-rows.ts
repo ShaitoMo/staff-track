@@ -39,6 +39,61 @@ export function swapCandidates(
         || (employee.roleIds.includes(row.roleId) && blockReason(employee, row, others, proposal.maxShiftsPerWeek) === null));
 }
 
+/** Whether two shifts fill the same day, period and role. */
+export function sameSlot(a: Omit<ProposedShift, "userId">, b: Omit<ProposedShift, "userId">): boolean {
+    return a.shiftDate === b.shiftDate && a.periodId === b.periodId && a.roleId === b.roleId;
+}
+
+/**
+ * The slots still short given the manager's edits: what the solver couldn't fill, plus what was
+ * taken off since, less what the manager filled by hand.
+ */
+export function openSlots(proposal: Pick<ScheduleProposal, "assignments" | "unfilled">, rows: ProposalRow[]): UnfilledSlot[] {
+    const slots = [...proposal.unfilled];
+    for (const { shiftDate, periodId, roleId } of proposal.assignments) {
+        if (!slots.some((slot) => sameSlot(slot, { shiftDate, periodId, roleId }))) {
+            slots.push({ shiftDate, periodId, roleId, missing: 0 });
+        }
+    }
+
+    return slots
+        .map((slot) => {
+            const suggested = proposal.assignments.filter((shift) => sameSlot(shift, slot)).length;
+            const taken = rows.filter((row) => sameSlot(row, slot)).length;
+            return { ...slot, missing: slot.missing + suggested - taken };
+        })
+        .filter((slot) => slot.missing > 0);
+}
+
+/** Who could take one of `slot`'s open places, by the same rules as a swap. */
+export function openCandidates(
+    proposal: Pick<ScheduleProposal, "employees" | "maxShiftsPerWeek">,
+    rows: ProposalRow[],
+    slot: Omit<ProposedShift, "userId">,
+): ProposalEmployee[] {
+    return proposal.employees.filter((employee) =>
+        employee.roleIds.includes(slot.roleId) && blockReason(employee, slot, rows, proposal.maxShiftsPerWeek) === null);
+}
+
+/**
+ * Puts someone in an open place. A place the solver had filled gets its old id back, so putting the
+ * same person back undoes the change; one it couldn't fill gets a new id.
+ */
+export function fillSlot(
+    proposal: Pick<ScheduleProposal, "assignments">,
+    rows: ProposalRow[],
+    { shiftDate, periodId, roleId }: Omit<ProposedShift, "userId">,
+    userId: number,
+): ProposalRow[] {
+    const shift = { shiftDate, periodId, roleId, userId };
+    const vacated = toRows(proposal.assignments)
+        .filter((original) => sameSlot(original, shift) && !rows.some((row) => row.id === original.id));
+    const back = vacated.find((original) => original.userId === userId) ?? vacated[0];
+    const id = back?.id ?? Math.max(proposal.assignments.length - 1, ...rows.map((row) => row.id)) + 1;
+
+    return [...rows, { ...shift, id }].toSorted((a, b) => a.id - b.id);
+}
+
 /**
  * The preview's layout: days in order, each with the periods that have something to show, in the
  * schedule's own period order. A period with neither a proposed row nor an unfilled slot is left
@@ -61,13 +116,17 @@ export function groupByDay(rows: ProposalRow[], unfilled: UnfilledSlot[], period
         .filter((day) => day.periods.length > 0);
 }
 
-/** How many of the solver's rows the manager has removed or given to someone else. */
+/** How many places the manager has emptied, filled or given to someone else. */
 export function countChanges(proposal: Pick<ScheduleProposal, "assignments">, rows: ProposalRow[]): number {
     const original = toRows(proposal.assignments);
-    const removed = original.length - rows.length;
-    const swapped = rows.filter((row) => original[row.id]?.userId !== row.userId).length;
+    const emptied = original.filter(({ id }) => !rows.some((row) => row.id === id)).length;
 
-    return removed + swapped;
+    return emptied + rows.filter((row) => isChanged(proposal, row)).length;
+}
+
+/** Whether this row is the manager's own choice rather than the solver's. */
+export function isChanged(proposal: Pick<ScheduleProposal, "assignments">, row: ProposalRow): boolean {
+    return proposal.assignments[row.id]?.userId !== row.userId;
 }
 
 /**

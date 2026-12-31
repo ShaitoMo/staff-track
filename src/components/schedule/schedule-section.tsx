@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { AlertCircleIcon } from "lucide-react";
 import { AutoFillButton, AutoFillNotice } from "@/components/schedule/auto-fill-button";
-import { CoverageSummary } from "@/components/schedule/coverage-summary";
+import { CopyWeekButton } from "@/components/schedule/copy-week-button";
+import { PrintButton } from "@/components/schedule/print-button";
 import { ScheduleEditor } from "@/components/schedule/schedule-editor";
-import { CopyWeekButton } from "@/components/schedule/schedule-grid";
-import { ScheduleRoster } from "@/components/schedule/schedule-roster";
+import { PrintedWeek } from "@/components/schedule/printed-week";
 import { WeekNav } from "@/components/layout/week-nav";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -16,40 +16,13 @@ import { ApiError } from "@/lib/api-client";
 import { fetchApi, fetchLocalized } from "@/lib/api-server";
 import { addDays, formatDay, formatWeekRange, mondayOf, sortPeriods, weekDates } from "@/lib/coverage-rows";
 import { todayDateString } from "@/lib/instance-rows";
-import { buildRoleRows, indexWeek, NEEDS_DOT, OtherShift, summarizeWeek, toOtherShifts } from "@/lib/schedule-grid";
+import { buildRoleRows, indexWeek, OtherShift, summarizeWeek, toOtherShifts } from "@/lib/schedule-grid";
 import { CoverageRequirementView } from "@/types/coverage-requirement";
 import { Register } from "@/types/register";
 import { Role } from "@/types/role";
 import { ShiftView } from "@/types/shift";
 import { ShiftPeriodView } from "@/types/shift-period";
 import { SafeUser } from "@/types/user";
-import { cn } from "@/lib/utils";
-
-function LegendSwatch({ className }: { className: string }) {
-    return <span aria-hidden="true" className={cn("h-3 w-5 shrink-0 rounded-sm border", className)} />;
-}
-
-/** Keys the editing grid's marks: the needs dot, today's tint, and the register tag. */
-function GridLegend({ t }: { t: Dictionary }) {
-    return (
-        <ul aria-label={t.schedule.legend} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <li className="flex items-center gap-1.5">
-                <span aria-hidden="true" className={NEEDS_DOT} />
-                {t.schedule.legendNeeds}
-            </li>
-            <li className="flex items-center gap-1.5">
-                <LegendSwatch className="border-foreground/20 bg-muted" />
-                {t.schedule.legendToday}
-            </li>
-            <li className="flex items-center gap-1.5">
-                <span aria-hidden="true" className="rounded-sm border border-foreground/15 bg-muted px-1 text-foreground">
-                    {t.schedule.legendRegisterSample}
-                </span>
-                {t.schedule.legendRegister}
-            </li>
-        </ul>
-    );
-}
 
 /**
  * One branch's week. Five reads, all fired together, each a single query on the server — nothing
@@ -59,18 +32,15 @@ export async function ScheduleSection({
     branchId,
     weekStart,
     roles,
-    editing,
     showWeekNav = true,
     openSlot,
 }: {
     branchId: number;
     weekStart: string;
     roles: Role[];
-    /** The editing grid; otherwise the finished, printable roster. */
-    editing: boolean;
     /** False when the page shows one week nav over several stacked branches. */
     showWeekNav?: boolean;
-    /** The 'date:period:role' the editing grid opens on: the dashboard's "Fill shift". One the week doesn't have is ignored. */
+    /** The 'date:period:role' the grid opens on: the dashboard's "Fill shift". One the week doesn't have is ignored. */
     openSlot?: string;
 }) {
     const { t, locale } = await getI18n();
@@ -105,11 +75,11 @@ export async function ScheduleSection({
     const sortedPeriods = sortPeriods(periods);
     // One pass over the week, shared by every builder below.
     const week = indexWeek(shifts, users, registers);
-    // the roster's; the editing grid works its own out from the draft
+    // the printed week's; the grid works its own out from the draft
     const roleRows = buildRoleRows(shifts, week, roles, sortedPeriods, requirements, weekStart);
     const otherShifts = toOtherShifts(shifts, week, sortedPeriods);
-    const summary = summarizeWeek(roleRows);
     const today = todayDateString();
+    const { stillNeeded } = summarizeWeek(roleRows, today);
     const requirementsNote = requirements.length === 0 ? (
         <p className="text-sm text-muted-foreground print:hidden">
             {t.schedule.noRequirements(
@@ -119,30 +89,33 @@ export async function ScheduleSection({
             )}
         </p>
     ) : null;
-    // auto-fill only fills days not yet over, so a past week doesn't offer it
-    const autoFill = weekEnd >= today
-        ? <AutoFillButton key={weekStart} branchId={branchId} weekStart={weekStart} periods={sortedPeriods} roles={roles} />
-        : null;
-    // the two ways to fill a week, always side by side; both outline, so the page keeps one blue button
-    const fillActions = (
-        <div className="flex flex-wrap items-center gap-3">
-            {autoFill}
-            <CopyWeekButton branchId={branchId} weekStart={weekStart} />
-        </div>
-    );
     const toolbar = (
-        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 print:hidden">
             {showWeekNav ? (
                 <WeekNav
                     basePath="/schedule"
                     weekStart={weekStart}
                     thisWeek={mondayOf(today)}
-                    query={{ branch: String(branchId), ...(editing && { mode: "edit" }) }}
+                    query={{ branch: String(branchId) }}
                 />
             ) : null}
-            {/* outside the buttons, which can unmount when the approval fills the week */}
+            {/* outside the button, which goes when the week is over */}
             <AutoFillNotice key={weekStart} branchId={branchId} weekStart={weekStart} />
-            {editing ? fillActions : null}
+            <div className="flex flex-wrap items-center gap-1.5 sm:ms-auto sm:gap-2">
+                <CopyWeekButton branchId={branchId} weekStart={weekStart} />
+                {showWeekNav ? <PrintButton /> : null}
+                {/* auto-fill only fills days not yet over, so a past week doesn't offer it */}
+                {weekEnd >= today ? (
+                    <AutoFillButton
+                        key={weekStart}
+                        branchId={branchId}
+                        weekStart={weekStart}
+                        periods={sortedPeriods}
+                        roles={roles}
+                        primary={showWeekNav && stillNeeded > 0}
+                    />
+                ) : null}
+            </div>
         </div>
     );
 
@@ -168,59 +141,27 @@ export async function ScheduleSection({
         );
     }
 
-    // an unscheduled week would read as a wall of "Needs" (and print blank), so it says so and offers the quick start
-    if (!editing && shifts.length === 0) {
-        return (
-            <div className="flex flex-col gap-4">
-                {toolbar}
-                <Empty className="border border-dashed border-border print:hidden">
-                    <EmptyHeader>
-                        <EmptyTitle>{t.schedule.nothingScheduled(formatWeekRange(weekStart, locale))}</EmptyTitle>
-                        <EmptyDescription>{t.schedule.nothingScheduledDescription}</EmptyDescription>
-                    </EmptyHeader>
-                    <EmptyContent>{fillActions}</EmptyContent>
-                </Empty>
-            </div>
-        );
-    }
-
     return (
         <div className="flex flex-col gap-4">
             {toolbar}
             {/* paper carries no week nav, so it says which week it is */}
             <p className="hidden text-sm font-medium print:-mt-2 print:block">{t.schedule.weekOf(formatWeekRange(weekStart, locale))}</p>
-            {editing ? (
-                <ScheduleEditor
-                    branchId={branchId}
-                    weekStart={weekStart}
-                    today={today}
-                    periods={sortedPeriods}
-                    roles={roles}
-                    requirements={requirements}
-                    registers={registers}
-                    users={users}
-                    shifts={shifts}
-                    legend={<GridLegend t={t} />}
-                    openSlot={openSlot}
-                >
-                    {requirementsNote}
-                </ScheduleEditor>
-            ) : (
-                <>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
-                        <CoverageSummary summary={summary} t={t} />
-                        {/* the roster offers the fix where the shortfall is named; editing has it in the toolbar */}
-                        {summary.shortSlots > 0 ? autoFill : null}
-                    </div>
-                    {requirementsNote}
-                    <ScheduleRoster
-                        dates={weekDates(weekStart)}
-                        today={today}
-                        roleRows={roleRows}
-                        periods={sortedPeriods}
-                    />
-                </>
-            )}
+            <ScheduleEditor
+                branchId={branchId}
+                weekStart={weekStart}
+                today={today}
+                periods={sortedPeriods}
+                roles={roles}
+                requirements={requirements}
+                registers={registers}
+                users={users}
+                shifts={shifts}
+                openSlot={openSlot}
+            >
+                {shifts.length === 0 ? <p className="text-sm text-muted-foreground">{t.schedule.nothingScheduled(formatWeekRange(weekStart, locale))}</p> : null}
+                {requirementsNote}
+            </ScheduleEditor>
+            <PrintedWeek dates={weekDates(weekStart)} roleRows={roleRows} periods={sortedPeriods} />
             <OtherShiftsTable shifts={otherShifts} t={t} locale={locale} />
         </div>
     );
