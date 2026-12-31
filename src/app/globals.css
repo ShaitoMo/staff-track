@@ -31,6 +31,7 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -70,6 +71,8 @@
   --destructive: oklch(0.577 0.245 27.325);
   /* approved / verified: green by convention, a status color like destructive, never a brand accent */
   --success: #15803d;
+  /* a slip: late, left early, done late. Noticed, but nothing to act on, unlike destructive */
+  --warning: #7a4a00;
   --border: #e2e5e4;
   --input: #e2e5e4;
   --ring: #0066cc;
@@ -108,6 +111,7 @@
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --success: #4ade80;
+  --warning: #fbbf24;
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: #0066cc;

@@ -1,4 +1,4 @@
-import { attendanceFigures, isAttendanceProblem, isTaskProblem, monthRange, parseMonthParam, addMonths, taskFigures, taskOutcome } from '@/lib/profile-record'
+import { attendanceFigures, isAttendanceProblem, isTaskProblem, monthRange, monthSummary, monthWindow, parseMonthParam, addMonths, taskFigures, taskOutcome } from '@/lib/profile-record'
 import { buildAttendanceRows } from '@/lib/attendance-rows'
 import type { ScheduleVsActualRow } from '@/types/schedule-vs-actual'
 import type { TaskRecordView } from '@/types/task-record'
@@ -94,12 +94,39 @@ describe('attendanceFigures', () => {
         })
     })
 
-    it('keeps slips, no-shows and missing punches under problems only', () => {
+    it('keeps slips, no-shows and missing punches among the issues', () => {
         expect(rows.filter(isAttendanceProblem).map((row) => row.shiftId)).toEqual([2, 3, 4, 5])
     })
 })
 
-it('keeps missed, overdue, late and declined tasks under problems only', () => {
+describe('monthSummary', () => {
+    it("tells a month with nothing to judge from a clean one", () => {
+        const summarize = (report: ScheduleVsActualRow[], latest: Date | null) =>
+            monthSummary(buildAttendanceRows(report, [], { now: new Date('2026-12-29T10:00:00Z'), latestPunches: new Map([[1, latest]]) }), report, [], TODAY)
+
+        expect(summarize([shift()], new Date('2026-12-28T00:00:00Z'))).toMatchObject({ shifts: 1, tasks: 0, judged: true })
+        expect(summarize([shift(noPunch)], null)).toMatchObject({ shifts: 1, judged: false })
+        expect(summarize([shift({ shift_date: '2026-12-30', ...noPunch })], null)).toMatchObject({ shifts: 1, judged: false })
+        expect(summarize([], null)).toMatchObject({ shifts: 0, judged: false })
+    })
+})
+
+describe('monthWindow', () => {
+    const recent = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
+
+    it('covers the six months up to this one, whichever of them is open', () => {
+        expect(monthWindow('2026-12', '2026-12')).toEqual(recent)
+        expect(monthWindow('2026-07', '2026-12')).toEqual(recent)
+    })
+
+    it('moves back six at a time for older months, and forward just enough for a coming one', () => {
+        expect(monthWindow('2026-06', '2026-12')).toEqual(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'])
+        expect(monthWindow('2025-12', '2026-12').at(-1)).toBe('2025-12')
+        expect(monthWindow('2027-01', '2026-12').at(-1)).toBe('2027-01')
+    })
+})
+
+it('keeps missed, overdue, late and declined tasks among the issues', () => {
     const kinds = [task(), task({ completedAt: '2026-12-12T10:00:00.000Z' }), pending(), pending({ recurring: false }), task({ status: 'rejected' }), pending({ dueDate: TODAY })]
 
     expect(kinds.map((row) => isTaskProblem(taskOutcome(row, TODAY)))).toEqual([false, true, true, true, true, false])

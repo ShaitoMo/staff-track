@@ -8,17 +8,18 @@ import { formatDay } from "@/lib/coverage-rows";
 import { TaskOutcome, TaskOutcomeKind, taskOutcome } from "@/lib/profile-record";
 import type { TaskRecordView } from "@/types/task-record";
 
-// loudness as on attendance: on time is the quietest, a slip gets an outline, red is what went undone or was declined
-const OUTCOME_STYLES: Record<TaskOutcomeKind, { variant: "ghost" | "outline" | "destructive"; className?: string }> = {
-    on_time: { variant: "ghost", className: "px-0 font-normal text-muted-foreground" },
-    done_late: { variant: "outline" },
+// loudness as on attendance: on time is the quietest, a slip is amber, red is what went undone or was declined
+const OUTCOME_STYLES: Record<TaskOutcomeKind, { variant: "ghost" | "outline" | "warning" | "destructive"; className?: string }> = {
+    on_time: { variant: "ghost", className: "overflow-visible px-0 font-normal text-muted-foreground" },
+    done_late: { variant: "warning" },
     missed: { variant: "destructive" },
     still_overdue: { variant: "destructive" },
     declined: { variant: "destructive" },
     not_done_yet: { variant: "outline", className: "border-dashed font-normal text-muted-foreground" },
 };
 
-function OutcomeBadge({ outcome: { kind, daysLate }, t }: { outcome: TaskOutcome; t: Dictionary }) {
+/** How a task turned out, and by how much it slipped. */
+export function OutcomeBadge({ outcome: { kind, daysLate }, t }: { outcome: TaskOutcome; t: Dictionary }) {
     const { variant, className } = OUTCOME_STYLES[kind];
 
     return (

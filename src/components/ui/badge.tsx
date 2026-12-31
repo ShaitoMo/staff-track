@@ -17,6 +17,8 @@ const badgeVariants = cva(
           "bg-destructive/10 text-[color-mix(in_oklch,var(--destructive)_85%,black)] dark:text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
         // approved / verified: a green outline, so it reads as done-and-checked, not as one more grey chip
         success: "border-success/40 text-success",
+        // a slip that happened (late, left early): amber, a step below destructive
+        warning: "bg-[color-mix(in_oklch,#f59e0b_16%,transparent)] text-warning",
         outline:
           "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:
