@@ -8,13 +8,12 @@ import { ShiftPeriodView } from "@/types/shift-period";
 import { SafeUser } from "@/types/user";
 
 /**
- * The one red mark in the schedule grid: a dot before "Needs N" on a slot that still needs someone.
- * A dot, not a cell fill — when most of a week is short, filled cells turn the grid pink and stop
- * reading as a signal. Shared by the grid, its legend, and the phone day strip.
+ * The small red mark for "still needs someone": the schedule's count line and phone day strip, the
+ * auto-fill review and the dashboard. A dot, not a fill, so a short week never turns the page pink.
  */
 export const NEEDS_DOT = "inline-block size-1.5 shrink-0 rounded-full bg-destructive";
 
-/** Someone on a shift, as a chip in a cell. */
+/** Someone on a shift, as a box in the grid. */
 export interface SchedulePerson {
     shiftId: number;
     userId: number;
@@ -120,11 +119,6 @@ export function indexWeek(shifts: ShiftView[], users: SafeUser[], registers: Reg
     }
 
     return { names, slots };
-}
-
-/** The slots as a plain object, so they can cross to the client grid already grouped. */
-export function slotsForClient(week: WeekIndex): Record<string, SchedulePerson[]> {
-    return Object.fromEntries(week.slots);
 }
 
 /**
@@ -239,21 +233,22 @@ export function toStaff(users: SafeUser[]): StaffMember[] {
 }
 
 /**
- * What the week still needs, counted per cell — the line above the grid. Roles only: the grid shows
- * each cell's "Needs", and registers are chosen per person, not tracked as gaps of their own.
+ * Who the week is still missing — the line above the grid. Split at today, since a day that is over
+ * can't be filled any more. Roles only: registers are chosen per person, not tracked as gaps.
  */
 export interface WeekSummary {
-    /** Role cells with fewer people than required. */
-    shortSlots: number;
-    /** People missing across those cells. */
-    peopleShort: number;
+    /** People missing from today on. */
+    stillNeeded: number;
+    /** People who were missing on days already over. */
+    wasShort: number;
 }
 
-export function summarizeWeek(roleRows: RoleRow[]): WeekSummary {
-    const roleCells = roleRows.flatMap((row) => row.cells);
+export function summarizeWeek(roleRows: RoleRow[], today: string): WeekSummary {
+    const missing = (cells: RoleCell[]) => cells.reduce((total, cell) => total + cell.shortfall, 0);
+    const cells = roleRows.flatMap((row) => row.cells);
 
     return {
-        shortSlots: roleCells.filter((cell) => cell.shortfall > 0).length,
-        peopleShort: roleCells.reduce((total, cell) => total + cell.shortfall, 0),
+        stillNeeded: missing(cells.filter((cell) => cell.date >= today)),
+        wasShort: missing(cells.filter((cell) => cell.date < today)),
     };
 }

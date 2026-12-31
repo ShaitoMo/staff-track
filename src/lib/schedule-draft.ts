@@ -16,7 +16,8 @@ export interface NewShift {
  * stand-in id until Save creates it, so later edits point at it the same way as at a saved shift.
  */
 export type DraftChange =
-    | { kind: "add"; shiftId: number; shift: NewShift }
+    /** `line` is the grid line it was added on, so it stays there until the save. */
+    | { kind: "add"; shiftId: number; shift: NewShift; line?: number }
     | { kind: "remove"; shiftId: number }
     | { kind: "move"; shiftId: number; registerId: number | null };
 
@@ -24,9 +25,9 @@ export const EMPTY_DRAFT: DraftChange[] = [];
 
 const isDrafted = (shiftId: number) => shiftId < 0;
 
-export function addToDraft(draft: DraftChange[], shift: NewShift): DraftChange[] {
+export function addToDraft(draft: DraftChange[], shift: NewShift, line?: number): DraftChange[] {
     const lowest = Math.min(0, ...draft.map((change) => change.shiftId));
-    return [...draft, { kind: "add", shiftId: lowest - 1, shift }];
+    return [...draft, { kind: "add", shiftId: lowest - 1, shift, line }];
 }
 
 /**

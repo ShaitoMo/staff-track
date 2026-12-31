@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
-import { CheckIcon, PencilIcon } from "lucide-react";
 import { AccessMessage } from "@/components/layout/access-message";
 import { BranchStack } from "@/components/layout/branch-stack";
 import { WeekNav } from "@/components/layout/week-nav";
 import { PrintButton } from "@/components/schedule/print-button";
 import { ScheduleSection } from "@/components/schedule/schedule-section";
 import { StaffSchedule } from "@/components/schedule/staff-schedule";
-import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import type { Dictionary } from "@/i18n/dictionaries";
@@ -20,8 +17,6 @@ import { parseDateParam, todayDateString } from "@/lib/instance-rows";
 import { localizeNames } from "@/lib/bilingual";
 import { MANAGER_ROLE, OWNER_ROLE } from "@/lib/rbac";
 import { getSelectedBranchId, getSession } from "@/lib/session";
-import { TOUCH_HEIGHT } from "@/lib/touch";
-import { cn } from "@/lib/utils";
 import { Branch } from "@/types/branch";
 import { Role } from "@/types/role";
 
@@ -35,45 +30,14 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title: (await getDictionary()).schedule.title };
 }
 
-/**
- * The page's title and its two modes. Reading (the default) shows the finished week with Print;
- * Edit schedule opens the editing grid on the same branch and week, and Done editing comes back.
- */
-function ScheduleHeader({ title, editing, query, t }: { title: string; editing: boolean; query: Record<string, string>; t: Dictionary }) {
-    const href = (mode: "edit" | null) => `/schedule?${new URLSearchParams({ ...query, ...(mode && { mode }) })}`;
-
-    return (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-xl font-semibold">{title}</h1>
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
-                {editing ? (
-                    <Link href={href(null)} className={cn(buttonVariants({ size: "sm" }), TOUCH_HEIGHT)}>
-                        <CheckIcon data-icon="inline-start" />
-                        {t.schedule.doneEditing}
-                    </Link>
-                ) : (
-                    <>
-                        <PrintButton />
-                        <Link href={href("edit")} className={cn(buttonVariants({ size: "sm" }), TOUCH_HEIGHT)}>
-                            <PencilIcon data-icon="inline-start" />
-                            {t.schedule.editSchedule}
-                        </Link>
-                    </>
-                )}
-            </div>
-        </div>
-    );
-}
-
 export default async function SchedulePage({
     searchParams,
 }: {
-    searchParams: Promise<{ branch?: string; week?: string; mode?: string; slot?: string }>;
+    searchParams: Promise<{ branch?: string; week?: string; slot?: string }>;
 }) {
-    const [{ branch, week, mode, slot }, session, { t, locale }] = await Promise.all([searchParams, getSession(), getI18n()]);
+    const [{ branch, week, slot }, session, { t, locale }] = await Promise.all([searchParams, getSession(), getI18n()]);
     const requestedBranchId = branch && /^\d+$/.test(branch) ? Number(branch) : undefined;
     const weekStart = mondayOf(parseDateParam(week));
-    const editing = mode === "edit";
 
     // Staff get the read-only view; it reads only their own branches, through the staff-open endpoint.
     if (session && session.role !== OWNER_ROLE && session.role !== MANAGER_ROLE) {
@@ -126,30 +90,27 @@ export default async function SchedulePage({
         );
     }
 
-    // switching mode keeps the branch and week in view
-    const viewQuery = { ...(branchId !== undefined && { branch: String(branchId) }), week: weekStart };
-
     // "All branches" in the top bar: one week nav, then every branch's schedule
     if (branchId === undefined) {
         return (
             <div data-print-target data-page-width="full" className="flex flex-col gap-6">
-                <ScheduleHeader title={t.schedule.title} editing={editing} query={viewQuery} t={t} />
-                <div className="print:hidden">
+                <h1 className="text-xl font-semibold">{t.schedule.title}</h1>
+                <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
                     <WeekNav
                         basePath="/schedule"
                         weekStart={weekStart}
                         thisWeek={mondayOf(todayDateString())}
-                        query={editing ? { mode: "edit" } : {}}
+                        query={{}}
                     />
+                    <PrintButton />
                 </div>
-                <BranchStack branches={branches} basePath="/schedule" query={{ week: weekStart, ...(editing && { mode: "edit" }) }}>
+                <BranchStack branches={branches} basePath="/schedule" query={{ week: weekStart }}>
                     {(b) => (
                         <Suspense key={`${b.branchId}-${weekStart}`} fallback={loading(t)}>
                             <ScheduleSection
                                 branchId={b.branchId}
                                 weekStart={weekStart}
                                 roles={visibleRoles}
-                                editing={editing}
                                 showWeekNav={false}
                             />
                         </Suspense>
@@ -161,9 +122,9 @@ export default async function SchedulePage({
 
     return (
         <div data-print-target data-page-width="full" className="flex flex-col gap-6">
-            <ScheduleHeader title={t.schedule.titleFor(branchName ?? "")} editing={editing} query={viewQuery} t={t} />
+            <h1 className="text-xl font-semibold">{t.schedule.titleFor(branchName ?? "")}</h1>
             <Suspense key={`${branchId}-${weekStart}`} fallback={loading(t)}>
-                <ScheduleSection branchId={branchId} weekStart={weekStart} roles={visibleRoles} editing={editing} openSlot={slot} />
+                <ScheduleSection branchId={branchId} weekStart={weekStart} roles={visibleRoles} openSlot={slot} />
             </Suspense>
         </div>
     );

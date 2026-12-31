@@ -6,7 +6,7 @@ import { AlertCircleIcon } from "lucide-react";
 import { DiscardChangesDialog, UnsavedChangesGuard } from "@/components/layout/unsaved-changes";
 import { useLockOutside } from "@/components/layout/use-lock-outside";
 import { CoverageSummary } from "@/components/schedule/coverage-summary";
-import { GridEdits, ScheduleGrid } from "@/components/schedule/schedule-grid";
+import { GridEdits, RegisterChip, ScheduleGrid } from "@/components/schedule/schedule-grid";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -19,12 +19,13 @@ import {
     buildRoleRows,
     indexWeek,
     rolesOnRegisters,
-    slotsForClient,
     summarizeWeek,
     toStaff,
 } from "@/lib/schedule-grid";
+import { assignLines } from "@/lib/schedule-lines";
 import { addToDraft, applyDraft, DraftChange, EMPTY_DRAFT, moveInDraft, removeFromDraft, toWire } from "@/lib/schedule-draft";
 import { TOUCH_HEIGHT } from "@/lib/touch";
+import { cn } from "@/lib/utils";
 import { CoverageRequirementView } from "@/types/coverage-requirement";
 import { Register } from "@/types/register";
 import { Role } from "@/types/role";
@@ -33,7 +34,7 @@ import { ShiftPeriodView } from "@/types/shift-period";
 import { SafeUser } from "@/types/user";
 
 /**
- * One branch's week in edit mode. Edits collect in a draft that the grid and the coverage line are
+ * One branch's week, always ready to edit. Edits collect in a draft that the grid and the coverage line are
  * worked out from, and only Save writes them, all in one request that saves every change or none. While the draft holds anything, the rest of the page
  * (sidebar, top bar, week nav, Auto-fill, Copy week, other branches) is out of reach until it is
  * saved or discarded; leaving the tab or pressing Back asks first.
@@ -48,7 +49,6 @@ export function ScheduleEditor({
     registers,
     users,
     shifts,
-    legend,
     openSlot,
     children,
 }: {
@@ -63,7 +63,6 @@ export function ScheduleEditor({
     users: SafeUser[];
     /** The week as saved; the draft is laid over it. */
     shifts: ShiftView[];
-    legend: React.ReactNode;
     openSlot?: string;
     /** Shown between the coverage line and the grid. */
     children?: React.ReactNode;
@@ -79,6 +78,12 @@ export function ScheduleEditor({
 
     useLockOutside(editorRef, dirty);
 
+    // each saved person's line is worked out from the week as saved, so an edit never moves anyone else
+    const savedLines = useMemo(
+        () => assignLines(buildRoleRows(shifts, indexWeek(shifts, users, registers), roles, periods, requirements, weekStart)),
+        [shifts, users, registers, roles, periods, requirements, weekStart],
+    );
+
     const view = useMemo(() => {
         const drafted = applyDraft(shifts, draft);
         const week = indexWeek(drafted, users, registers);
@@ -86,17 +91,21 @@ export function ScheduleEditor({
         // every role the branch has people for gets a row, so there is always somewhere to add them
         const roleRows = buildRoleRows(drafted, week, roles, periods, requirements, weekStart, staff.flatMap((member) => member.roleIds));
         return {
+            drafted,
             staff,
             roleRows,
-            summary: summarizeWeek(roleRows),
+            lines: new Map([...savedLines, ...draft.flatMap((change) => (change.kind === "add" && change.line !== undefined ? [[change.shiftId, change.line] as const] : []))]),
+            unsaved: new Set(draft.map((change) => change.shiftId)),
+            summary: summarizeWeek(roleRows, today),
             openRegisterRows: buildOpenRegisterRows(week, registers, periods, weekStart),
             registerRoleIds: rolesOnRegisters(drafted),
-            slots: slotsForClient(week),
         };
-    }, [shifts, draft, users, registers, roles, periods, requirements, weekStart]);
+    }, [shifts, draft, savedLines, users, registers, roles, periods, requirements, weekStart, today]);
 
     const edits: GridEdits = {
-        add: (shift) => setDraft((current) => addToDraft(current, shift)),
+        add: (shift, line) => setDraft((current) => addToDraft(current, shift, line)),
+        // off first, so their register is free for whoever takes over
+        replace: (shiftId, shift, line) => setDraft((current) => addToDraft(removeFromDraft(current, shiftId), shift, line)),
         remove: (shiftId) => setDraft((current) => removeFromDraft(current, shiftId)),
         move: (shiftId, registerId) => setDraft((current) => moveInDraft(current, shiftId, registerId)),
     };
@@ -128,11 +137,13 @@ export function ScheduleEditor({
     }
 
     return (
-        <div ref={editorRef} className="flex flex-col gap-4">
+        <div ref={editorRef} className="flex flex-col gap-4 print:hidden">
             <UnsavedChangesGuard dirty={dirty} />
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 <CoverageSummary summary={view.summary} t={t} />
-                {legend}
+                {view.registerRoleIds.length > 0 ? (
+                    <p className="hidden items-center gap-1.5 text-xs text-muted-foreground xl:flex"><RegisterChip name="1" /> {t.schedule.registerKey}</p>
+                ) : null}
             </div>
             {children}
             <ScheduleGrid
@@ -141,17 +152,18 @@ export function ScheduleEditor({
                 today={today}
                 roleRows={view.roleRows}
                 periods={periods}
+                lines={view.lines}
+                shifts={view.drafted}
+                unsaved={view.unsaved}
                 openRegisterRows={view.openRegisterRows}
-                hasRegisters={registers.length > 0}
                 registerRoleIds={view.registerRoleIds}
                 staff={view.staff}
-                slots={view.slots}
                 disabled={saving}
                 edits={edits}
                 openSlot={openSlot}
             />
             {/* stays in reach at the foot of the screen however far down the grid the edit was made */}
-            <div className="sticky bottom-0 z-20 flex flex-col gap-3 rounded-lg border border-border bg-card p-3 shadow-sm">
+            <div className={cn(dirty && "sticky bottom-3 z-20 flex flex-col gap-3 rounded-lg border border-foreground/20 bg-card p-3 shadow-md")}>
                 {saveError ? (
                     <Alert variant="destructive">
                         <AlertCircleIcon />
@@ -159,10 +171,11 @@ export function ScheduleEditor({
                     </Alert>
                 ) : null}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p role="status" className="text-sm text-muted-foreground">
-                        {dirty ? t.schedule.draftDirty : t.schedule.draftClean}
+                    {/* always mounted, so the first edit is announced */}
+                    <p role="status" className="text-sm empty:hidden">
+                        {dirty ? t.schedule.draftDirty : null}
                     </p>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className={cn("flex flex-wrap items-center gap-2", !dirty && "hidden")}>
                         <Button
                             variant="outline"
                             size="sm"

@@ -12,7 +12,8 @@ export function PrintButton() {
     return (
         <Button type="button" variant="outline" size="sm" className={TOUCH_HEIGHT} onClick={() => window.print()}>
             <PrinterIcon data-icon="inline-start" />
-            {t.schedule.print}
+            {/* the icon alone on a phone, so the week's actions share one row */}
+            <span className="max-sm:sr-only">{t.schedule.print}</span>
         </Button>
     );
 }

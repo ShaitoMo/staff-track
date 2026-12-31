@@ -11,7 +11,7 @@ export interface BranchSummary {
     stats: Pick<DashboardResponse, "attendance" | "tasks">;
 }
 
-/** The schedule in edit mode, open on this period's first missing role: a shortage's, else the manager it has none of. */
+/** The schedule, open on this period's first missing role: a shortage's, else the manager it has none of. */
 export function fillHref({
     branchId,
     period,
@@ -27,7 +27,7 @@ export function fillHref({
 }): string {
     const roleId = period.shortages[0]?.roleId ?? managerRoleId;
     const slot = period.periodId === null ? null : [slotKey(date, period.periodId), roleId].filter((part) => part !== undefined).join(":");
-    return `/schedule?${new URLSearchParams({ branch: String(branchId), week, mode: "edit", ...(slot !== null && { slot }) })}`;
+    return `/schedule?${new URLSearchParams({ branch: String(branchId), week, ...(slot !== null && { slot }) })}`;
 }
 
 /** 'Short: 1 manager, 1 cleaner', and 'No manager scheduled' unless the shortage already names the manager. */

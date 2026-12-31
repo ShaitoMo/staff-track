@@ -1,44 +1,20 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { CopyIcon, PlusIcon, XIcon } from "lucide-react";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { PlusIcon } from "lucide-react";
 import { DayHeading } from "@/components/schedule/day-heading";
+import { DayStrip } from "@/components/schedule/day-strip";
 import { PeriodHours } from "@/components/schedule/period-hours";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
+import { Candidate, OpenSeat, SeatMenu } from "@/components/schedule/seat-menu";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { Dictionary } from "@/i18n/dictionaries";
 import { useLocale, useT } from "@/i18n/client";
 import { isolate } from "@/i18n/locales";
-import { translateError } from "@/lib/error-messages";
-import { copyWeek } from "@/lib/api/shifts";
-import { addDays, formatDay, formatDayStacked } from "@/lib/coverage-rows";
-import {
-    canFill,
-    NEEDS_DOT,
-    OpenRegisterRow,
-    RegisterSeat,
-    RoleRow,
-    SchedulePerson,
-    slotKey,
-    StaffMember,
-} from "@/lib/schedule-grid";
+import { formatDay } from "@/lib/coverage-rows";
+import { canFill, OpenRegisterRow, RoleRow, SchedulePerson, slotKey, StaffMember } from "@/lib/schedule-grid";
 import { NewShift } from "@/lib/schedule-draft";
-import { TOUCH_HEIGHT } from "@/lib/touch";
-import { CHOSEN } from "@/lib/selection";
+import { layOutSeats, Seat, ShiftLines } from "@/lib/schedule-lines";
 import { cn } from "@/lib/utils";
+import { ShiftView } from "@/types/shift";
 import { ShiftPeriodView } from "@/types/shift-period";
 
 /** Tailwind's `xl`: from here up the whole week fits as a table; below it, one day at a time. */
@@ -53,7 +29,7 @@ function subscribeToWidth(onChange: () => void): () => void {
 /**
  * Which schedule layout to mount. The server can't know the screen, so it renders "both" and CSS
  * shows the right one (no flash on first paint); once hydrated, only the visible layout stays
- * mounted, so each refresh after an edit re-renders one set of cells, not two.
+ * mounted, so each refresh after an edit re-renders one set of boxes, not two.
  */
 function useLayout(): "both" | "table" | "day" {
     return useSyncExternalStore(
@@ -63,324 +39,149 @@ function useLayout(): "both" | "table" | "day" {
     );
 }
 
-/**
- * `tag` sits between the name and the remove button — the register a person works, when there is one to show.
- * Removing only drafts it, so Discard undoes it and nothing asks first.
- */
-function PersonChip({
-    person,
-    where,
-    disabled,
-    onRemove,
-    tag,
-}: {
-    person: SchedulePerson;
-    where: string;
-    disabled: boolean;
-    onRemove: () => void;
-    tag?: React.ReactNode;
-}) {
-    const t = useT();
-
-    return (
-        <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-card py-0.5 pe-0.5 ps-2 text-xs">
-            {/* in a narrow day column the register wraps under the name, as on the read-only schedule */}
-            <span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5">
-                <bdi>{person.name}</bdi>
-                {tag}
-            </span>
-            <button
-                type="button"
-                aria-label={t.schedule.removeFrom(person.name, where)}
-                disabled={disabled}
-                onClick={onRemove}
-                className="inline-flex size-5 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 [@media(pointer:coarse)]:size-8"
-            >
-                <XIcon className="size-3" />
-            </button>
-        </span>
-    );
-}
-
-interface PickerGroup {
-    label: string;
-    options: { value: string; name: string }[];
-}
-
-function PickerOptions({ groups }: { groups: PickerGroup[] }) {
-    return (
-        <SelectContent alignItemWithTrigger={false}>
-            {groups.map((group) => (
-                <SelectGroup key={group.label}>
-                    {groups.length > 1 ? <SelectLabel>{group.label}</SelectLabel> : null}
-                    {group.options.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                            <bdi>{option.name}</bdi>
-                        </SelectItem>
-                    ))}
-                </SelectGroup>
-            ))}
-        </SelectContent>
-    );
-}
-
-/** A Select that never holds a value: picking an option fires `onPick` and the cell re-renders from the draft. */
-function PersonPicker({
-    placeholder,
-    label,
-    groups,
-    disabled,
-    onPick,
-}: {
-    placeholder: string;
-    label: string;
-    groups: PickerGroup[];
-    disabled: boolean;
-    onPick: (value: string) => void;
-}) {
-    const nonEmpty = groups.filter((group) => group.options.length > 0);
-
-    if (nonEmpty.length === 0) {
-        return null;
-    }
-
-    return (
-        <Select value="" onValueChange={(value) => value && onPick(String(value))} disabled={disabled}>
-            {/* Ghost-styled so 7 × N pickers don't outweigh the people already scheduled; the chevron is dropped for the plus. */}
-            <SelectTrigger
-                size="sm"
-                aria-label={label}
-                className={cn(
-                    "-ms-1 gap-1 border-transparent px-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground [&>svg:last-child]:hidden",
-                    TOUCH_HEIGHT,
-                )}
-            >
-                <PlusIcon className="size-3.5" aria-hidden="true" />
-                <SelectValue placeholder={placeholder} />
-            </SelectTrigger>
-            <PickerOptions groups={nonEmpty} />
-        </Select>
-    );
-}
-
-const NO_REGISTER = "none";
-
-/** What the grid's cells do to the draft. */
+/** What the grid's boxes do to the draft. `line` is the row the box is on. */
 export interface GridEdits {
-    add: (shift: NewShift) => void;
+    add: (shift: NewShift, line: number) => void;
+    replace: (shiftId: number, shift: NewShift, line: number) => void;
     remove: (shiftId: number) => void;
     move: (shiftId: number, registerId: number | null) => void;
 }
 
-/**
- * The register on a person's chip: shows where they work, and is itself the control to move them
- * to another free register or take them off. Hidden when there is nothing to show or choose.
- */
-function RegisterTag({
-    person,
-    openSeats,
-    where,
-    disabled,
-    onPick,
-}: {
-    person: SchedulePerson;
-    openSeats: RegisterSeat[];
-    where: string;
-    disabled: boolean;
-    onPick: (registerId: number | null) => void;
-}) {
-    if (person.registerId === null && openSeats.length === 0) {
-        return null;
-    }
-
-    return <RegisterSelect person={person} openSeats={openSeats} where={where} disabled={disabled} onPick={onPick} />;
+/** 'Register 2' as '2': a box has room for the name and little else. A register without a number keeps its name. */
+export function RegisterChip({ name }: { name: string }) {
+    return (
+        <span aria-hidden="true" className="max-w-16 shrink-0 truncate rounded-sm border border-current/25 px-1 text-xs leading-4 tabular-nums opacity-80">
+            <bdi>{/\d+$/.exec(name)?.[0] ?? name}</bdi>
+        </span>
+    );
 }
 
-/** RegisterTag's control, split out so the early return above stays ahead of any hook. */
-function RegisterSelect({
-    person,
-    openSeats,
+/** Out of sight until pointed at or reached by keyboard, so the week reads as names and gaps; always there on a screen without hover. */
+const ON_POINT = "opacity-0 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
+
+/** One position on one day: who has it, or room for someone. Always the same button, so focus stays put as it fills. */
+function SeatBox({
+    seat,
+    slot,
+    roleId,
     where,
+    over,
+    traced,
+    unsaved,
     disabled,
-    onPick,
+    unstarted,
+    spare,
+    fullRegister = false,
+    onOpen,
 }: {
-    person: SchedulePerson;
-    openSeats: RegisterSeat[];
+    seat: Seat;
+    slot: string;
+    roleId: number;
     where: string;
+    /** The day has passed: an empty position is a record, not something to fix. */
+    over: boolean;
+    traced: boolean;
+    unsaved: boolean;
     disabled: boolean;
-    onPick: (registerId: number | null) => void;
+    /** Nobody is on the week yet: every box is empty, so red would mark nothing. */
+    unstarted: boolean;
+    /** How a spare box looks at rest: an offer to add, a dash for a role nobody works that day, or nothing until pointed at. */
+    spare: "add" | "dash" | "blank";
+    /** Where there is width for it, 'Register 2' in full instead of '2'. */
+    fullRegister?: boolean;
+    onOpen: (anchor: HTMLElement) => void;
 }) {
     const t = useT();
-    const options = [
-        ...openSeats.map((seat) => ({ value: String(seat.registerId), name: seat.name })),
-        ...(person.registerId === null ? [] : [{ value: NO_REGISTER, name: t.schedule.noRegister }]),
-    ];
+    const person = seat.kind === "person" ? seat.person : null;
+    const label = person === null
+        ? `${t.schedule.addTo(where)}${seat.kind === "short" ? ` (${over ? t.schedule.wasShort : t.schedule.stillShortHere})` : ""}`
+        : t.schedule.seatOf(person.name, person.registerName, where, unsaved);
 
     return (
-        <Select
-            value=""
-            onValueChange={(value) => value && onPick(value === NO_REGISTER ? null : Number(value))}
-            disabled={disabled || options.length === 0}
-        >
-            <SelectTrigger
-                size="sm"
-                aria-label={
-                    person.registerName
-                        ? t.schedule.changeRegister(person.name, person.registerName, where)
-                        : t.schedule.putOnRegister(person.name, where)
-                }
-                className={cn(
-                    "h-5 gap-0.5 rounded-sm px-1 py-0 text-xs data-[size=sm]:h-5 [&>svg:last-child]:hidden [@media(pointer:coarse)]:h-8",
-                    person.registerName
-                        ? "border-foreground/15 bg-muted text-foreground hover:border-foreground/30"
-                        : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-            >
-                {person.registerName !== null ? <bdi>{person.registerName}</bdi> : (
-                    <>
-                        <PlusIcon className="size-3" aria-hidden="true" />
-                        {t.schedule.registerTag}
-                    </>
-                )}
-            </SelectTrigger>
-            <PickerOptions groups={[{ label: t.schedule.register, options }]} />
-        </Select>
-    );
-}
-
-/**
- * Building the week happens here: the Add picker offers "on Register 2" groups next to "No register",
- * so one pick drafts the shift already seated. Every edit goes to the draft; Save writes them.
- */
-function RoleCellView({
-    branchId,
-    row,
-    cellIndex,
-    staff,
-    busy,
-    openSeats,
-    disabled,
-    edits,
-}: {
-    branchId: number;
-    row: RoleRow;
-    cellIndex: number;
-    staff: StaffMember[];
-    busy: Set<number>;
-    openSeats: RegisterSeat[];
-    disabled: boolean;
-    edits: GridEdits;
-}) {
-    const t = useT();
-    const locale = useLocale();
-    const cell = row.cells[cellIndex];
-    // each name isolated on its own, so an English role or period doesn't reorder the Arabic around it
-    const where = [isolate(row.roleName), isolate(row.periodName), formatDay(cell.date, locale)].join(t.common.listSeparator);
-    const free = staff.filter((member) => canFill(member, row.roleId) && !busy.has(member.userId));
-    const optionsFor = (registerId: number | null) =>
-        free.map((member) => ({ value: `${member.userId}:${registerId ?? NO_REGISTER}`, name: member.name }));
-
-    function add(value: string) {
-        const [userId, registerId] = value.split(":");
-        edits.add({
-            user_id: Number(userId),
-            role_id: row.roleId,
-            branch_id: branchId,
-            period_id: row.periodId,
-            shift_date: cell.date,
-            register_id: registerId === NO_REGISTER ? null : Number(registerId),
-        });
-    }
-
-    return (
-        <div data-slot-key={slotKey(cell.date, row.periodId)} data-role-id={row.roleId} className="flex min-w-0 flex-col items-start gap-1.5">
-            {/* A met slot shows only its people; the number appears only when someone is still needed. */}
-            {cell.shortfall > 0 ? (
-                <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <span aria-hidden="true" className={NEEDS_DOT} />
-                    {t.schedule.needs(cell.shortfall)}
-                    <span className="sr-only">{t.schedule.needsMoreOf(cell.required)}</span>
-                </span>
-            ) : null}
-            {cell.people.map((person) => (
-                <PersonChip
-                    key={person.shiftId}
-                    person={person}
-                    where={where}
-                    disabled={disabled}
-                    onRemove={() => edits.remove(person.shiftId)}
-                    tag={
-                        <RegisterTag
-                            person={person}
-                            openSeats={openSeats}
-                            where={where}
-                            disabled={disabled}
-                            onPick={(registerId) => edits.move(person.shiftId, registerId)}
-                        />
-                    }
-                />
-            ))}
-            <PersonPicker
-                placeholder={t.schedule.add}
-                label={t.schedule.addTo(where)}
-                groups={[
-                    ...openSeats.map((seat) => ({ label: t.schedule.onRegister(seat.name), options: optionsFor(seat.registerId) })),
-                    { label: t.schedule.noRegister, options: optionsFor(null) },
-                ]}
-                disabled={disabled}
-                onPick={add}
-            />
-            {free.length === 0 && cell.shortfall > 0 ? (
-                <span className="text-xs text-muted-foreground">{t.schedule.noneFree(row.roleName)}</span>
-            ) : null}
-        </div>
-    );
-}
-
-/**
- * A period's heading row: its name and hours, spanning the week. No fill — today's column is the grid's
- * one tint — so weight and the space above it mark the week's main division. Matches ScheduleRoster's.
- */
-function PeriodRow({ period, colSpan }: { period: ShiftPeriodView; colSpan: number }) {
-    return (
-        <TableRow className="hover:bg-transparent">
-            <TableHead scope="colgroup" colSpan={colSpan} className="h-10 pt-4 font-semibold text-foreground">
-                <span className="sticky start-2 inline-flex items-baseline gap-2">
-                    <bdi>{period.name}</bdi>
-                    <PeriodHours period={period} />
-                </span>
-            </TableHead>
-        </TableRow>
-    );
-}
-
-/** Sticky so the slot stays readable while the week scrolls sideways on a narrow screen. */
-function RowHeader({ title, capitalize = false }: { title: string; capitalize?: boolean }) {
-    return (
-        <TableHead
-            scope="row"
+        <button
+            type="button"
+            data-slot-key={slot}
+            data-role-id={roleId}
+            data-seat={seat.kind}
+            aria-haspopup="menu"
+            aria-label={label}
+            disabled={disabled}
+            onClick={(event) => onOpen(event.currentTarget)}
             className={cn(
-                "sticky start-0 z-10 h-auto bg-card py-2 align-top whitespace-normal",
-                // role names are stored lowercase; every other screen shows them capitalized
-                capitalize && "capitalize",
+                "group/seat flex min-h-8 w-full min-w-0 items-center gap-1 rounded-md border px-1.5 py-1 text-start text-sm leading-tight whitespace-normal transition-colors duration-150 disabled:opacity-60 [@media(pointer:coarse)]:min-h-11",
+                seat.kind === "person" && "border-transparent hover:border-border hover:bg-card",
+                seat.kind === "person" && over && "text-muted-foreground",
+                seat.kind === "person" && unsaved && "border-foreground/50 bg-card hover:border-foreground/50",
+                seat.kind === "person" && traced && "border-foreground bg-foreground text-background hover:border-foreground hover:bg-foreground",
+                seat.kind === "short" && "border-dashed bg-card hover:bg-muted",
+                seat.kind === "short" && (over ? "border-border text-xs text-muted-foreground" : unstarted ? "border-muted-foreground/80 font-medium" : "border-destructive font-medium"),
+                seat.kind === "spare" && "border-transparent text-muted-foreground hover:border-border hover:bg-card",
             )}
         >
-            <bdi>{title}</bdi>
-        </TableHead>
+            {person !== null ? (
+                <>
+                    <span className="min-w-0 flex-1 wrap-break-word"><bdi>{person.name}</bdi></span>
+                    {person.registerName === null ? null : fullRegister ? (
+                        <span aria-hidden="true" className="shrink-0 text-xs opacity-80"><bdi>{person.registerName}</bdi></span>
+                    ) : <RegisterChip name={person.registerName} />}
+                </>
+            ) : seat.kind === "short" && over ? t.schedule.notFilled : seat.kind === "short" || spare === "add" ? (
+                <>
+                    <PlusIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                    {t.schedule.add}
+                </>
+            ) : (
+                <>
+                    <PlusIcon aria-hidden="true" className={cn("size-3.5 shrink-0", ON_POINT, "group-hover/seat:opacity-100 group-focus-visible/seat:opacity-100")} />
+                    {spare === "dash" ? <span aria-hidden="true" className="-ms-4 group-hover/seat:hidden group-focus-visible/seat:hidden [@media(hover:none)]:hidden">–</span> : null}
+                </>
+            )}
+        </button>
     );
 }
 
+/** Room for one more than the role needs, on any day of the week. */
+function AddLineButton({ label, disabled, onClick, className }: { label: string; disabled: boolean; onClick: () => void; className?: string }) {
+    return (
+        <button
+            type="button"
+            aria-label={label}
+            title={label}
+            disabled={disabled}
+            onClick={onClick}
+            className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 [@media(pointer:coarse)]:size-11", className)}
+        >
+            <PlusIcon aria-hidden="true" className="size-3.5" />
+        </button>
+    );
+}
+
+/** The box whose menu is open, as the edits need it. */
+interface Target {
+    row: RoleRow;
+    date: string;
+    line: number;
+    person: SchedulePerson | null;
+    registerId: number | null;
+}
+
+/**
+ * One branch's week, a table per shift period: a row for every position a role needs, seven days
+ * across, a dashed box where nobody has it yet. Selecting any box opens one shared menu, and moving
+ * through the people in it lights up each one's week.
+ */
 export function ScheduleGrid({
     branchId,
     dates,
     today,
     periods,
     roleRows,
+    lines,
+    shifts,
+    unsaved,
     openRegisterRows,
-    hasRegisters,
     registerRoleIds,
     staff,
-    slots,
     disabled,
     edits,
     openSlot,
@@ -389,159 +190,288 @@ export function ScheduleGrid({
     dates: string[];
     /** Server-computed, so the highlighted column can't differ between server and client render. */
     today: string;
-    /** In schedule order; each becomes a group of rows. */
+    /** In schedule order; each becomes a table of its own. */
     periods: ShiftPeriodView[];
     roleRows: RoleRow[];
+    lines: ShiftLines;
+    /** The week with the draft applied, custom hours included: what each person already works. */
+    shifts: ShiftView[];
+    /** Shifts the draft added or moved. */
+    unsaved: Set<number>;
     openRegisterRows: OpenRegisterRow[];
-    hasRegisters: boolean;
     /** Roles that get register choices; empty means nobody is on a register yet, so every role does. */
     registerRoleIds: number[];
     staff: StaffMember[];
-    /** Everyone on each (date, period), keyed by slotKey — grouped once on the server. */
-    slots: Record<string, SchedulePerson[]>;
     /** While the draft is saving. */
     disabled: boolean;
     edits: GridEdits;
     /** The 'date:period:role' to bring into view and put the keyboard in on arrival. */
     openSlot?: string;
 }) {
+    const t = useT();
+    const locale = useLocale();
     const layout = useLayout();
     const gridRef = useRef<HTMLDivElement>(null);
+    const [extraLines, setExtraLines] = useState<Record<string, number>>({});
+    const [menu, setMenu] = useState<{ seat: OpenSeat; target: Target } | null>(null);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [traced, setTraced] = useState<number | null>(null);
 
-    // on arrival only: that role's cell in the slot (the slot's first when the role has no row), in whichever layout is on screen
+    // on arrival only: that role's first box still short in the slot (else its first box), in whichever layout is on screen
     useEffect(() => {
         if (openSlot === undefined) return;
         const [date, periodId, roleId] = openSlot.split(":");
-        const cells = [...(gridRef.current?.querySelectorAll<HTMLElement>("[data-slot-key]") ?? [])]
-            .filter((cell) => cell.dataset.slotKey === `${date}:${periodId}` && cell.offsetParent !== null);
-        const cell = cells.find((candidate) => candidate.dataset.roleId === roleId) ?? cells[0];
-        if (!cell) return;
-        cell.scrollIntoView({ block: "center" });
-        // the cell's last picker is Add; any before it are register tags
-        [...cell.querySelectorAll<HTMLElement>('[role="combobox"]')].at(-1)?.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+        const boxes = [...(gridRef.current?.querySelectorAll<HTMLElement>("[data-slot-key]") ?? [])]
+            .filter((box) => box.dataset.slotKey === `${date}:${periodId}` && box.offsetParent !== null);
+        const ofRole = boxes.filter((box) => box.dataset.roleId === roleId);
+        const choices = ofRole.length > 0 ? ofRole : boxes;
+        const box = choices.find((choice) => choice.dataset.seat === "short") ?? choices[0];
+        if (!box) return;
+        box.scrollIntoView({ block: "center" });
+        box.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
     }, [openSlot]);
 
-    const t = useT();
-    const locale = useLocale();
-    // Who is already booked in each slot, as a Set per slot — built once per data change, not per cell render.
-    const busyBySlot = useMemo(
-        () => new Map(Object.entries(slots).map(([key, people]) => [key, new Set(people.map((person) => person.userId))])),
-        [slots],
-    );
-    const noOne = useMemo(() => new Set<number>(), []);
+    const periodNames = useMemo(() => new Map(periods.map((period) => [period.periodId, period.name])), [periods]);
+    /** Everyone's shifts this week, once per draft change rather than once per box. */
+    const shiftsByUser = useMemo(() => Map.groupBy(shifts, (shift) => shift.user_id), [shifts]);
+    const shiftsOf = (userId: number) => shiftsByUser.get(userId) ?? [];
 
-    const busyIn = (date: string, periodId: number) => busyBySlot.get(slotKey(date, periodId)) ?? noOne;
-    const usesRegisters = (roleId: number) => registerRoleIds.length === 0 || registerRoleIds.includes(roleId);
+    function candidatesFor(row: RoleRow, date: string): Candidate[] {
+        return staff
+            .filter((member) => canFill(member, row.roleId))
+            .flatMap((member): Candidate[] => {
+                const theirs = shiftsOf(member.userId);
+                const thatDay = theirs.filter((shift) => shift.shift_date === date);
+                if (thatDay.some((shift) => shift.period_id === row.periodId)) return [];
+                return [{
+                    userId: member.userId,
+                    name: member.name,
+                    shifts: theirs.length,
+                    sameDay: thatDay.map((shift) => (shift.period_id === null ? undefined : periodNames.get(shift.period_id)) ?? t.schedule.customHours),
+                }];
+            })
+            .toSorted((a, b) => a.shifts - b.shifts || a.name.localeCompare(b.name));
+    }
 
-    // Each period with its role rows; a period without any is left out. Both layouts below render from
-    // this. The period's free registers aren't a row of their own: each cell's Add picker and register
-    // tags offer them, and its "Needs" already says who is missing.
-    const groups = periods.flatMap((period) => {
-        const rows = roleRows.filter((row) => row.periodId === period.periodId);
-        const openRow = hasRegisters ? openRegisterRows.find((row) => row.periodId === period.periodId) : undefined;
-        return rows.length === 0 ? [] : [{ period, rows, openRow }];
+    const whereOf = (row: RoleRow, date: string) =>
+        // each name isolated on its own, so an English role or period doesn't reorder the Arabic around it
+        [isolate(row.roleName), isolate(row.periodName), formatDay(date, locale)].join(t.common.listSeparator);
+
+    function openMenu(anchor: HTMLElement, row: RoleRow, day: number, line: number, seat: Seat) {
+        const { date } = row.cells[day];
+        const person = seat.kind === "person" ? seat.person : null;
+        const worksRegisters = registerRoleIds.length === 0 || registerRoleIds.includes(row.roleId);
+        const registers = worksRegisters ? openRegisterRows.find((open) => open.periodId === row.periodId)?.cells[day].open ?? [] : [];
+        // while nobody in the branch is on a register there is no telling which roles work one, so none is assumed
+        const nextRegister = registerRoleIds.includes(row.roleId) ? registers[0] ?? null : null;
+
+        setMenu({
+            seat: {
+                anchor,
+                where: whereOf(row, date),
+                roleName: row.roleName,
+                person,
+                personNote: person === null ? "" : t.schedule.shiftsThisWeek(shiftsOf(person.userId).length),
+                candidates: candidatesFor(row, date),
+                registers,
+                nextRegister,
+            },
+            target: { row, date, line, person, registerId: person === null ? nextRegister?.registerId ?? null : person.registerId },
+        });
+        setTraced(person?.userId ?? null);
+        setMenuOpen(true);
+    }
+
+    function closeMenu() {
+        setMenuOpen(false);
+        setTraced(null);
+    }
+
+    const newShift = ({ row, date, registerId }: Target, userId: number): NewShift => ({
+        user_id: userId,
+        role_id: row.roleId,
+        branch_id: branchId,
+        period_id: row.periodId,
+        shift_date: date,
+        register_id: registerId,
     });
 
-    const dayNeeds = dates.map((_, index) => groups.some(({ rows }) => rows.some((row) => row.cells[index].shortfall > 0)));
+    /** Runs an edit on the open box, then lets go of it. */
+    const onTarget = (edit: (target: Target) => void) => {
+        if (menu !== null) edit(menu.target);
+        closeMenu();
+    };
 
-    const roleCell = (row: RoleRow, index: number, openRow: OpenRegisterRow | undefined) => (
-        <RoleCellView
-            branchId={branchId}
-            row={row}
-            cellIndex={index}
-            staff={staff}
-            busy={busyIn(row.cells[index].date, row.periodId)}
-            openSeats={usesRegisters(row.roleId) ? openRow?.cells[index].open ?? [] : []}
+    // Each period with its roles laid out in lines; a period without any role is left out.
+    const groups = periods.flatMap((period) => {
+        const roles = roleRows
+            .filter((row) => row.periodId === period.periodId)
+            .map((row) => {
+                const key = `${row.periodId}:${row.roleId}`;
+                return { key, row, seats: layOutSeats(row, lines, extraLines[key]) };
+            });
+        return roles.length === 0 ? [] : [{ period, roles }];
+    });
+
+    const asked = (row: RoleRow) => (extraLines[`${row.periodId}:${row.roleId}`] ?? 0) > 0;
+    /** Nobody works the role that day and nobody is needed. */
+    const idle = (row: RoleRow, day: number) => row.cells[day].people.length + row.cells[day].shortfall === 0;
+
+    const seatBox = (row: RoleRow, seat: Seat, line: number, day: number, oneDay = false) => {
+        const { date } = row.cells[day];
+        return (
+            <SeatBox
+                seat={seat}
+                slot={slotKey(date, row.periodId)}
+                roleId={row.roleId}
+                where={whereOf(row, date)}
+                over={date < today}
+                traced={traced !== null && seat.kind === "person" && seat.person.userId === traced}
+                unsaved={seat.kind === "person" && unsaved.has(seat.person.shiftId)}
+                disabled={disabled}
+                unstarted={shifts.length === 0}
+                spare={oneDay || asked(row) ? "add" : idle(row, day) && line === 0 ? "dash" : "blank"}
+                fullRegister={oneDay}
+                onOpen={(anchor) => openMenu(anchor, row, day, line, seat)}
+            />
+        );
+    };
+
+    const addLine = (key: string, row: RoleRow, className?: string) => (
+        <AddLineButton
+            label={t.schedule.addLine(row.roleName, row.periodName)}
             disabled={disabled}
-            edits={edits}
+            className={className}
+            onClick={() => setExtraLines((current) => ({ ...current, [key]: (current[key] ?? 0) + 1 }))}
         />
     );
 
-    // Today's column carries a light tint top to bottom, so it stays findable deep in the grid; a slot
-    // still needing someone says so with its own dot (NEEDS_DOT), not a fill.
-    const dayCell = (date: string) => cn("align-top whitespace-normal", date === today && "bg-muted");
-
     return (
         <div ref={gridRef}>
-            {/* Wide screens: the whole week at once. */}
-            {layout !== "day" ? (<div className="hidden overflow-x-auto rounded-lg border border-border bg-card xl:block">
-                {/* fixed layout: the seven days share the width evenly, so the whole week fits from `xl` without scrolling */}
-                <Table className="table-fixed">
-                    <TableCaption className="sr-only">
-                        {t.schedule.gridCaption}
-                    </TableCaption>
-                    <colgroup>
-                        <col className="w-28" />
-                        {dates.map((date) => (
-                            <col key={date} />
-                        ))}
-                    </colgroup>
-                    <TableHeader>
-                        <TableRow className="hover:bg-transparent">
-                            <TableHead scope="col" className="sticky start-0 z-10 bg-card">{t.schedule.slot}</TableHead>
-                            {dates.map((date) => (
-                                <TableHead
-                                    key={date}
-                                    scope="col"
-                                    aria-current={date === today ? "date" : undefined}
-                                    className={cn("h-auto py-2 leading-tight whitespace-nowrap", date === today && "bg-muted font-semibold")}
-                                >
-                                    <DayHeading date={date} locale={locale} todayLabel={date === today ? t.common.today : undefined} />
-                                </TableHead>
-                            ))}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {groups.map(({ period, rows, openRow }) => (
-                            <Fragment key={period.periodId}>
-                                <PeriodRow period={period} colSpan={dates.length + 1} />
-                                {rows.map((row) => (
-                                    <TableRow key={`role-${row.roleId}-${row.periodId}`} className="hover:bg-transparent">
-                                        <RowHeader title={row.roleName} capitalize />
-                                        {row.cells.map((cell, index) => (
-                                            <TableCell key={cell.date} className={dayCell(cell.date)}>
-                                                {roleCell(row, index, openRow)}
-                                            </TableCell>
+            {/* Wide screens: the whole week at once, a table per shift so Morning and Evening never run together. */}
+            {layout !== "day" ? (
+                <div className="hidden flex-col gap-4 xl:flex">
+                    {groups.map(({ period, roles }) => (
+                        <div key={period.periodId} className="overflow-hidden rounded-lg border border-border bg-card">
+                            {/* fixed layout: the seven days share the width evenly, and line up from one shift's table to the next */}
+                            <Table className="table-fixed">
+                                <TableCaption className="sr-only">{t.schedule.gridCaption(period.name)}</TableCaption>
+                                <colgroup>
+                                    <col className="w-28" />
+                                    {dates.map((date) => <col key={date} />)}
+                                </colgroup>
+                                <TableHeader>
+                                    <TableRow className="hover:bg-transparent">
+                                        <TableHead scope="col" className="h-auto px-3 py-2 leading-tight whitespace-normal">
+                                            <span className="block text-base font-semibold"><bdi>{period.name}</bdi></span>
+                                            <PeriodHours period={period} />
+                                        </TableHead>
+                                        {dates.map((date) => (
+                                            <TableHead
+                                                key={date}
+                                                scope="col"
+                                                aria-current={date === today ? "date" : undefined}
+                                                className={cn("h-auto px-2 py-2 leading-tight whitespace-nowrap", date === today && "bg-muted font-semibold", date < today && "text-muted-foreground")}
+                                            >
+                                                <DayHeading date={date} locale={locale} todayLabel={date === today ? t.common.today : undefined} />
+                                            </TableHead>
                                         ))}
                                     </TableRow>
-                                ))}
-                            </Fragment>
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>) : null}
+                                </TableHeader>
+                                {/* one body per role, so pointing anywhere at a role offers its extra line */}
+                                    {roles.map(({ key, row, seats }) => (
+                                        <TableBody key={key} className="group/role border-b border-border last:border-b-0">
+                                            {seats.map((days, line) => (
+                                                <TableRow key={line} className="border-b-0 hover:bg-transparent">
+                                                    {line === 0 ? (
+                                                        <TableHead scope="rowgroup" rowSpan={seats.length} className="h-auto py-0.5 ps-3 pe-1 align-top leading-tight whitespace-normal">
+                                                            <span className="relative flex min-h-8 items-center justify-between gap-1">
+                                                                {/* role names are stored lowercase; every other screen shows them capitalized */}
+                                                                <bdi className="min-w-0 wrap-break-word capitalize">{row.roleName}</bdi>
+                                                                {addLine(key, row, cn(ON_POINT, "bg-card group-hover/role:opacity-100 [@media(hover:hover)]:absolute [@media(hover:hover)]:end-0"))}
+                                                            </span>
+                                                        </TableHead>
+                                                    ) : null}
+                                                    {days.map((seat, day) => (
+                                                        <TableCell key={dates[day]} className={cn("p-0.5 align-top", dates[day] === today && "bg-muted")}>
+                                                            {seatBox(row, seat, line, day)}
+                                                        </TableCell>
+                                                    ))}
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    ))}
+                            </Table>
+                        </div>
+                    ))}
+                </div>
+            ) : null}
 
-            {/* Phones and tablets: one day at a time, the same cells stacked in a single column. */}
-            {layout !== "table" ? (<DayView dates={dates} today={today} openDate={openSlot?.split(":")[0]} dayNeeds={dayNeeds}>
-                {(index) =>
-                    groups.map(({ period, rows, openRow }) => (
-                        <section key={period.periodId} aria-labelledby={`day-period-${period.periodId}`} className="flex flex-col gap-2">
-                            <h4 id={`day-period-${period.periodId}`} className="flex items-baseline gap-2 text-sm font-semibold">
+            {/* Phones and tablets: one day at a time, the same boxes in a single column. */}
+            {layout !== "table" ? (
+                <DayView
+                    dates={dates}
+                    today={today}
+                    openDate={openSlot?.split(":")[0]}
+                    dayNeeds={dates.map((_, day) => roleRows.reduce((total, row) => total + row.cells[day].shortfall, 0))}
+                >
+                    {(day) => groups.map(({ period, roles }) => (
+                        <section key={period.periodId} aria-labelledby={`day-period-${branchId}-${period.periodId}`} className="overflow-hidden rounded-lg border border-border bg-card">
+                            <h4 id={`day-period-${branchId}-${period.periodId}`} className="flex items-baseline justify-between gap-2 border-b border-border px-3 py-2.5 text-base font-semibold">
                                 <bdi>{period.name}</bdi>
                                 <PeriodHours period={period} />
                             </h4>
-                            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-                                {rows.map((row) => (
-                                    <li
-                                        key={row.roleId}
-                                        className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 px-3 py-3"
-                                    >
-                                        <span className="pt-0.5 text-sm font-medium capitalize"><bdi>{row.roleName}</bdi></span>
-                                        {roleCell(row, index, openRow)}
+                            <ul className="divide-y divide-border">
+                                {roles.map(({ key, row, seats }) => (
+                                    <li key={key} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] gap-1.5 py-1 ps-3 pe-1.5">
+                                        <span className="flex min-h-8 items-center self-start text-sm leading-tight text-muted-foreground [@media(pointer:coarse)]:min-h-11">
+                                            <bdi className="min-w-0 wrap-break-word capitalize">{row.roleName}</bdi>
+                                        </span>
+                                        <div className="flex min-w-0 flex-col gap-1">
+                                            {seats.map((days, line) => <Fragment key={line}>{dayBox(days, row, line, day)}</Fragment>)}
+                                        </div>
+                                        {/* room for one more once the day's own boxes are taken; until then they are where to add */}
+                                        {row.cells[day].people.length > 0 && row.cells[day].shortfall === 0 && !asked(row)
+                                            ? addLine(key, row, "self-end [@media(pointer:fine)]:mb-1")
+                                            : <span aria-hidden="true" className="w-6 [@media(pointer:coarse)]:w-11" />}
                                     </li>
                                 ))}
                             </ul>
                         </section>
-                    ))
-                }
-            </DayView>) : null}
+                    ))}
+                </DayView>
+            ) : null}
+
+            <SeatMenu
+                seat={menu?.seat ?? null}
+                open={menuOpen}
+                onClose={closeMenu}
+                onTrace={setTraced}
+                onAdd={(userId) => onTarget((target) => edits.add(newShift(target, userId), target.line))}
+                onReplace={(userId) => onTarget((target) => {
+                    if (target.person !== null) edits.replace(target.person.shiftId, newShift(target, userId), target.line);
+                })}
+                onMove={(registerId) => onTarget((target) => {
+                    if (target.person !== null) edits.move(target.person.shiftId, registerId);
+                })}
+                onRemove={() => onTarget((target) => {
+                    if (target.person !== null) edits.remove(target.person.shiftId);
+                })}
+            />
         </div>
     );
+
+    /** One day on its own skips the spare boxes the other days' lines leave behind, keeping one when it has nothing else or a line was asked for. */
+    function dayBox(days: Seat[], row: RoleRow, line: number, day: number) {
+        const seat = days[day];
+        if (seat.kind === "spare" && !asked(row) && !(idle(row, day) && line === 0)) return null;
+        return seatBox(row, seat, line, day, true);
+    }
 }
 
 /**
- * The narrow-screen schedule: a strip of the week's days, each marked when it still needs someone,
- * and the chosen day below. Opens on `openDate`, else on today, when it is in this week. The choice is local state,
+ * The narrow-screen schedule: a strip of the week's days, each saying how many people it still needs,
+ * and the chosen day below, its shifts side by side on a tablet. The strip stays put while the day scrolls. Opens on `openDate`, else on today, when it is in this week. The choice is local state,
  * so it survives each edit and the refresh after a save.
  */
 function DayView({
@@ -554,104 +484,35 @@ function DayView({
     dates: string[];
     today: string;
     openDate?: string;
-    dayNeeds: boolean[];
+    /** People short on each day. */
+    dayNeeds: number[];
     children: (index: number) => React.ReactNode;
 }) {
     const [selected, setSelected] = useState(() => Math.max(0, dates.indexOf(openDate !== undefined && dates.includes(openDate) ? openDate : today)));
     const t = useT();
     const locale = useLocale();
+    // a day already over can't be filled, so it isn't marked
+    const needs = (index: number) => (dates[index] >= today ? dayNeeds[index] : 0);
 
     return (
         <div className="flex flex-col gap-4 xl:hidden">
-            <div role="group" aria-label={t.schedule.dayGroup} className="grid grid-cols-7 gap-1">
-                {dates.map((date, index) => {
-                    const { weekday, day } = formatDayStacked(date, locale);
-                    const isSelected = index === selected;
-                    return (
-                        <button
-                            key={date}
-                            type="button"
-                            aria-pressed={isSelected}
-                            aria-label={t.schedule.dayButton(formatDay(date, locale), date === today, dayNeeds[index])}
-                            onClick={() => setSelected(index)}
-                            className={cn(
-                                "relative flex min-h-12 flex-col items-center justify-center rounded-md border text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                                isSelected ? CHOSEN : "border-border bg-card text-foreground hover:bg-muted",
-                                !isSelected && date === today && "border-foreground/40 bg-muted",
-                            )}
-                        >
-                            <span className={cn(!isSelected && "text-muted-foreground")}>{weekday}</span>
-                            <span className="text-sm font-medium tabular-nums">{day}</span>
-                            {dayNeeds[index] ? (
-                                <span aria-hidden="true" className={cn(NEEDS_DOT, "absolute top-1 end-1")} />
-                            ) : null}
-                        </button>
-                    );
-                })}
+            <div className="sticky top-14 z-10 -mx-1 bg-background px-1 py-2">
+                <DayStrip
+                    dates={dates}
+                    today={today}
+                    selected={selected}
+                    onSelect={setSelected}
+                    groupLabel={t.schedule.dayGroup}
+                    label={(index) => t.schedule.dayButton(formatDay(dates[index], locale), dates[index] === today, needs(index))}
+                    count={needs}
+                />
             </div>
-            <h3 className="text-sm font-medium">
+            <h3 className="-mt-2 flex flex-wrap items-baseline gap-x-2 text-base font-semibold">
                 {formatDay(dates[selected], locale)}
-                {dates[selected] === today ? <span className="ms-2 text-xs font-normal text-muted-foreground">{t.common.today}</span> : null}
+                {dates[selected] === today ? <span className="text-xs font-normal text-muted-foreground">{t.common.today}</span> : null}
+                {needs(selected) > 0 ? <span className="ms-auto text-sm font-normal text-muted-foreground">{t.schedule.stillNeeded(needs(selected))}</span> : null}
             </h3>
-            {children(selected)}
-        </div>
-    );
-}
-
-/** What a copy did, in the manager's terms. An empty previous week is refused, so it arrives as an error instead. */
-function copyOutcome(created: number, skipped: number, t: Dictionary): string {
-    if (created === 0) return t.schedule.copyNothingNew(skipped);
-    return t.schedule.copied(created, skipped);
-}
-
-/** The page's one primary action: fills this week from the one before, after a confirmation, in a single request. */
-export function CopyWeekButton({ branchId, weekStart }: { branchId: number; weekStart: string }) {
-    const t = useT();
-    const locale = useLocale();
-    const sourceLabel = formatDay(addDays(weekStart, -7), locale);
-    const router = useRouter();
-    const [confirming, setConfirming] = useState(false);
-    const [pending, startTransition] = useTransition();
-    const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
-
-    function copy() {
-        setMessage(null);
-        startTransition(async () => {
-            try {
-                const { created, skipped } = await copyWeek(branchId, weekStart);
-                setMessage({ text: copyOutcome(created, skipped, t), isError: false });
-                router.refresh();
-            } catch (caught) {
-                setMessage({ text: translateError(caught, t.errors).formMessage, isError: true });
-            }
-            setConfirming(false);
-        });
-    }
-
-    return (
-        <div className="flex flex-wrap items-center gap-3">
-            <p role="status" className={cn("text-xs empty:hidden", message?.isError ? "text-destructive" : "text-muted-foreground")}>
-                {message?.text}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => setConfirming(true)} disabled={pending} className={TOUCH_HEIGHT}>
-                {pending ? <Spinner data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-                {t.schedule.copyPrevious}
-            </Button>
-            <AlertDialog open={confirming} onOpenChange={setConfirming}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t.schedule.copyTitle(sourceLabel)}</AlertDialogTitle>
-                        <AlertDialogDescription>{t.schedule.copyDescription}</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={pending}>{t.common.cancel}</AlertDialogCancel>
-                        <AlertDialogAction disabled={pending} onClick={copy}>
-                            {pending ? <Spinner data-icon="inline-start" /> : null}
-                            {t.schedule.copyShifts}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <div className="grid items-start gap-4 md:grid-cols-2">{children(selected)}</div>
         </div>
     );
 }
