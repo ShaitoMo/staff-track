@@ -61,6 +61,7 @@ export async function ScheduleSection({
     roles,
     editing,
     showWeekNav = true,
+    openSlot,
 }: {
     branchId: number;
     weekStart: string;
@@ -69,6 +70,8 @@ export async function ScheduleSection({
     editing: boolean;
     /** False when the page shows one week nav over several stacked branches. */
     showWeekNav?: boolean;
+    /** The 'date:period:role' the editing grid opens on: the dashboard's "Fill shift". One the week doesn't have is ignored. */
+    openSlot?: string;
 }) {
     const { t, locale } = await getI18n();
     const weekEnd = addDays(weekStart, 6);
@@ -198,6 +201,7 @@ export async function ScheduleSection({
                     users={users}
                     shifts={shifts}
                     legend={<GridLegend t={t} />}
+                    openSlot={openSlot}
                 >
                     {requirementsNote}
                 </ScheduleEditor>

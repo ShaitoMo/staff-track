@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CopyIcon, PlusIcon, XIcon } from "lucide-react";
 import {
@@ -293,7 +293,7 @@ function RoleCellView({
     }
 
     return (
-        <div className="flex min-w-0 flex-col items-start gap-1.5">
+        <div data-slot-key={slotKey(cell.date, row.periodId)} data-role-id={row.roleId} className="flex min-w-0 flex-col items-start gap-1.5">
             {/* A met slot shows only its people; the number appears only when someone is still needed. */}
             {cell.shortfall > 0 ? (
                 <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -383,6 +383,7 @@ export function ScheduleGrid({
     slots,
     disabled,
     edits,
+    openSlot,
 }: {
     branchId: number;
     dates: string[];
@@ -401,8 +402,25 @@ export function ScheduleGrid({
     /** While the draft is saving. */
     disabled: boolean;
     edits: GridEdits;
+    /** The 'date:period:role' to bring into view and put the keyboard in on arrival. */
+    openSlot?: string;
 }) {
     const layout = useLayout();
+    const gridRef = useRef<HTMLDivElement>(null);
+
+    // on arrival only: that role's cell in the slot (the slot's first when the role has no row), in whichever layout is on screen
+    useEffect(() => {
+        if (openSlot === undefined) return;
+        const [date, periodId, roleId] = openSlot.split(":");
+        const cells = [...(gridRef.current?.querySelectorAll<HTMLElement>("[data-slot-key]") ?? [])]
+            .filter((cell) => cell.dataset.slotKey === `${date}:${periodId}` && cell.offsetParent !== null);
+        const cell = cells.find((candidate) => candidate.dataset.roleId === roleId) ?? cells[0];
+        if (!cell) return;
+        cell.scrollIntoView({ block: "center" });
+        // the cell's last picker is Add; any before it are register tags
+        [...cell.querySelectorAll<HTMLElement>('[role="combobox"]')].at(-1)?.focus({ preventScroll: true, focusVisible: true } as FocusOptions);
+    }, [openSlot]);
+
     const t = useT();
     const locale = useLocale();
     // Who is already booked in each slot, as a Set per slot — built once per data change, not per cell render.
@@ -444,7 +462,7 @@ export function ScheduleGrid({
     const dayCell = (date: string) => cn("align-top whitespace-normal", date === today && "bg-muted");
 
     return (
-        <div>
+        <div ref={gridRef}>
             {/* Wide screens: the whole week at once. */}
             {layout !== "day" ? (<div className="hidden overflow-x-auto rounded-lg border border-border bg-card xl:block">
                 {/* fixed layout: the seven days share the width evenly, so the whole week fits from `xl` without scrolling */}
@@ -494,7 +512,7 @@ export function ScheduleGrid({
             </div>) : null}
 
             {/* Phones and tablets: one day at a time, the same cells stacked in a single column. */}
-            {layout !== "table" ? (<DayView dates={dates} today={today} dayNeeds={dayNeeds}>
+            {layout !== "table" ? (<DayView dates={dates} today={today} openDate={openSlot?.split(":")[0]} dayNeeds={dayNeeds}>
                 {(index) =>
                     groups.map(({ period, rows, openRow }) => (
                         <section key={period.periodId} aria-labelledby={`day-period-${period.periodId}`} className="flex flex-col gap-2">
@@ -523,21 +541,23 @@ export function ScheduleGrid({
 
 /**
  * The narrow-screen schedule: a strip of the week's days, each marked when it still needs someone,
- * and the chosen day below. Opens on today when today is in this week. The choice is local state,
+ * and the chosen day below. Opens on `openDate`, else on today, when it is in this week. The choice is local state,
  * so it survives each edit and the refresh after a save.
  */
 function DayView({
     dates,
     today,
+    openDate,
     dayNeeds,
     children,
 }: {
     dates: string[];
     today: string;
+    openDate?: string;
     dayNeeds: boolean[];
     children: (index: number) => React.ReactNode;
 }) {
-    const [selected, setSelected] = useState(() => Math.max(0, dates.indexOf(today)));
+    const [selected, setSelected] = useState(() => Math.max(0, dates.indexOf(openDate !== undefined && dates.includes(openDate) ? openDate : today)));
     const t = useT();
     const locale = useLocale();
 

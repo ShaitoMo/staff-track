@@ -2,9 +2,11 @@ import { MANAGER_ROLE } from "@/lib/rbac";
 import { CoverageGapRow } from "@/types/coverage-gap";
 import { Role } from "@/types/role";
 import { BranchScheduleView } from "@/types/shift";
+import { ShiftPeriodView } from "@/types/shift-period";
 
 /** A role still short of its requirement in one period. */
 export interface Shortage {
+    roleId: number;
     roleName: string;
     short: number;
 }
@@ -14,6 +16,9 @@ export interface DayPeriod {
     /** Null for the shifts on custom hours, grouped last as 'Other hours'. */
     periodId: number | null;
     name: string | null;
+    /** 'HH:MM': the period's own hours, or the span of its shifts when it has none. */
+    start: string;
+    end: string;
     staffCount: number;
     managers: string[];
     shortages: Shortage[];
@@ -34,15 +39,16 @@ const distinct = (values: (string | number)[]) => new Set(values).size;
  * roles still short of their requirement. A period shows when someone works it or when it is
  * still short — an unstaffed period that's required is the thing a manager most needs to see.
  */
-export function branchDay(schedule: BranchScheduleView, date: string, gaps: CoverageGapRow[], roles: Role[]): BranchDay {
+export function branchDay(schedule: BranchScheduleView, date: string, gaps: CoverageGapRow[], roles: Role[], periodHours: ShiftPeriodView[]): BranchDay {
     const shifts = schedule.shifts.filter((shift) => shift.shift_date === date);
     const known = new Set(schedule.periods.map((period) => period.period_id));
+    const hours = new Map(periodHours.map((period) => [period.periodId, period]));
     const roleNames = new Map(roles.map((role) => [role.roleId, role.name]));
 
     const shortagesOf = (periodId: number | null): Shortage[] =>
         gaps
             .filter((gap) => gap.shiftDate === date && gap.periodId === periodId && gap.requiredCount > gap.scheduledCount)
-            .map((gap) => ({ roleName: roleNames.get(gap.roleId) ?? `#${gap.roleId}`, short: gap.requiredCount - gap.scheduledCount }));
+            .map((gap) => ({ roleId: gap.roleId, roleName: roleNames.get(gap.roleId) ?? `#${gap.roleId}`, short: gap.requiredCount - gap.scheduledCount }));
 
     const groups = [
         ...schedule.periods.map((period) => ({
@@ -57,10 +63,19 @@ export function branchDay(schedule: BranchScheduleView, date: string, gaps: Cove
         },
     ];
 
+    const spanOf = (group: (typeof groups)[number]) => {
+        const own = group.periodId === null ? undefined : hours.get(group.periodId);
+        return {
+            start: (own?.defaultStart ?? group.shifts.map((shift) => shift.start_time).toSorted()[0] ?? "00:00").slice(0, 5),
+            end: (own?.defaultEnd ?? group.shifts.map((shift) => shift.end_time).toSorted().at(-1) ?? "23:59").slice(0, 5),
+        };
+    };
+
     const periods = groups
         .map((group) => ({
             periodId: group.periodId,
             name: group.name,
+            ...spanOf(group),
             staffCount: distinct(group.shifts.map((shift) => shift.user_id)),
             managers: [
                 // whoever holds manager, even on a shift worked as another role

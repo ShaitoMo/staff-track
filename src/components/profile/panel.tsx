@@ -2,12 +2,12 @@ import Link from "next/link";
 import { LinkPending } from "@/components/profile/link-pending";
 import { cn } from "@/lib/utils";
 
-/** One titled box of the overview, with a note or link facing its title. */
-export function Panel({ id, title, aside, children, className }: { id: string; title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
+/** One titled box of an overview, with a note or link facing its title. */
+export function Panel({ id, title, aside, children, className, heading: Heading = "h3" }: { id: string; title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string; heading?: "h2" | "h3" }) {
     return (
         <section aria-labelledby={id} className={cn("flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card", className)}>
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 px-4 py-2">
-                <h3 id={id} className="text-base font-medium">{title}</h3>
+                <Heading id={id} className="text-base font-medium">{title}</Heading>
                 {aside}
             </div>
             {children}

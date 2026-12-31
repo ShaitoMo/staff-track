@@ -68,9 +68,9 @@ function ScheduleHeader({ title, editing, query, t }: { title: string; editing: 
 export default async function SchedulePage({
     searchParams,
 }: {
-    searchParams: Promise<{ branch?: string; week?: string; mode?: string }>;
+    searchParams: Promise<{ branch?: string; week?: string; mode?: string; slot?: string }>;
 }) {
-    const [{ branch, week, mode }, session, { t, locale }] = await Promise.all([searchParams, getSession(), getI18n()]);
+    const [{ branch, week, mode, slot }, session, { t, locale }] = await Promise.all([searchParams, getSession(), getI18n()]);
     const requestedBranchId = branch && /^\d+$/.test(branch) ? Number(branch) : undefined;
     const weekStart = mondayOf(parseDateParam(week));
     const editing = mode === "edit";
@@ -163,7 +163,7 @@ export default async function SchedulePage({
         <div data-print-target data-page-width="full" className="flex flex-col gap-6">
             <ScheduleHeader title={t.schedule.titleFor(branchName ?? "")} editing={editing} query={viewQuery} t={t} />
             <Suspense key={`${branchId}-${weekStart}`} fallback={loading(t)}>
-                <ScheduleSection branchId={branchId} weekStart={weekStart} roles={visibleRoles} editing={editing} />
+                <ScheduleSection branchId={branchId} weekStart={weekStart} roles={visibleRoles} editing={editing} openSlot={slot} />
             </Suspense>
         </div>
     );
